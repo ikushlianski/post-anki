@@ -12,9 +12,9 @@
 
 ### Criteria
 - [ ] No Yandex or LitRes sync, client, shell-out, schedule, setting, route, Inbox item, Citations page button, doc or test remains in the Me agent
-- [ ] Database tables for these sources are dropped only by a generated migration that is not applied
+- [x] Database tables for these sources are dropped only by a generated migration that is not applied
 - [ ] The Me agent type check and its tests pass
-- [ ] Everything the new Post Anki importer needs was already ported before deletion
+- [x] Everything the new Post Anki importer needs was already ported before deletion
 
 ### Coding tasks
 - [x] Generate, but never apply, a migration that drops the tables used only by these imports; run the Me agent type check and its tests, and commit locally in that repo.
