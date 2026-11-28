@@ -1,5 +1,28 @@
 # book-quotes-direct-import
 
+## me-agent-removal
+
+### Scope
+- Work happens in /Users/ikushlianski/webdata/ilya-projects/the-me-agent, not this repo.
+- Remove every Yandex Books and LitRes quote or book import from the Me agent, since Post Anki now imports them directly.
+- Out of scope: Any unrelated Me agent feature, and deleting quotes at the source sites.
+
+### Goal
+- The Me agent no longer imports Yandex Books or LitRes quotes or books in any form, and the rest of the Me agent builds and passes its tests.
+
+### Criteria
+- [ ] No Yandex or LitRes sync, client, shell-out, schedule, setting, route, Inbox item, Citations page button, doc or test remains in the Me agent
+- [ ] Database tables for these sources are dropped only by a generated migration that is not applied
+- [ ] The Me agent type check and its tests pass
+- [ ] Everything the new Post Anki importer needs was already ported before deletion
+
+### Coding tasks
+- [ ] Generate, but never apply, a migration that drops the tables used only by these imports; run the Me agent type check and its tests, and commit locally in that repo.
+- [ ] In the Me agent repo, find every file, setting, schedule, route, UI button, Inbox source, doc, test and env example line tied to the Yandex Books and LitRes sync, list them, and remove them while keeping unrelated features working.
+
+### Notes
+
+
 ## book-quote-source-kind
 
 ### Scope
