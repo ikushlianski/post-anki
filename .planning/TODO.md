@@ -20,6 +20,7 @@ updated: 2026-09-04
 - [ ] Make Post Anki's knowledge-submit tool accept a book quote under any subject with its book, author, source site, note and date, so a repeated quote key adds nothing; this is the first task of the Me agent's quotes-to-post-anki plan (the-me-agent/.planning/quotes-to-post-anki/todo.md) and unblocks the rest.
 
 ### Notes
+- The daily quote job files into the production Post Anki database: its address is https://postanki.ilya.online with a knowledge-write token. It never uses a local or dev address.
 
 
 ## mcp-anki-tools
