@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SourceAuthError } from "./quote-source.js";
-import { createYandexSource } from "./yandex-source.js";
+import { chmod, mkdtemp, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createPythonDumpRunner, createYandexSource } from "./yandex-source.js";
 
 const BOOK = "b0000000-0000-4000-8000-000000000001";
 const dump = {
@@ -45,5 +48,21 @@ describe("Yandex source", () => {
     const source = createYandexSource({ token: "t", runDump: async () => "{}" });
 
     await expect(source.fetchQuotes()).rejects.toThrow("unexpected shape");
+  });
+});
+
+describe("Python dump runner", () => {
+  it("should not put the token into the failure message when the script echoes it", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "bq-y-"));
+    const script = path.join(dir, "fail.sh");
+
+    await writeFile(script, 'echo \'{"error":"bad request y0_secret_value rejected"}\' >&2\nexit 1\n');
+    await chmod(script, 0o700);
+
+    const run = createPythonDumpRunner("/bin/sh", script);
+    const error = await run("y0_secret_value").catch((e: Error) => e);
+
+    expect((error as Error).message).toContain("dump failed");
+    expect((error as Error).message).not.toContain("y0_secret_value");
   });
 });

@@ -94,6 +94,20 @@ describe("submitKnowledge", () => {
     );
   });
 
+  it("should refuse an omitted deck for any source other than book quotes and insert nothing", async () => {
+    for (const sourceKind of [undefined, "ai-session" as const, "ai-explanation" as const]) {
+      const result = await submitKnowledge(
+        { notes: [note("bq:lr:1:aaaaaaaa")], sourceKind },
+        { scopes: ["knowledge:write"] },
+      );
+
+      expect(result).toEqual({ error: "deck_required" });
+    }
+
+    expect(insertKeyedKnowledgeSources).not.toHaveBeenCalled();
+    expect(resolveDeckSubjectId).not.toHaveBeenCalled();
+  });
+
   it("should refuse an unknown deck and insert nothing", async () => {
     vi.mocked(resolveDeckSubjectId).mockResolvedValue({ error: "unknown_deck" });
 

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { buildYandexKey, parseQuoteDate, type BookQuote } from "./book-quote.js";
+import { redactSecrets } from "./redact.js";
 import { SourceAuthError, type QuoteSource } from "./quote-source.js";
 
 const execFileAsync = promisify(execFile);
@@ -45,7 +46,7 @@ export function createPythonDumpRunner(pythonBin: string, scriptPath: string): D
         throw new SourceAuthError("Yandex Books rejected the token. Get a fresh y0_ token and update the token command file.");
       }
 
-      throw new Error(failure.success ? `Yandex Books dump failed: ${failure.data.error}` : "Yandex Books dump failed");
+      throw new Error(failure.success ? `Yandex Books dump failed: ${redactSecrets(failure.data.error, [token])}` : "Yandex Books dump failed");
     }
   };
 }

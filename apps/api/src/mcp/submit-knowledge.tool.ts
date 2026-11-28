@@ -37,6 +37,7 @@ export type SubmitKnowledgeOutcome =
   | SubmitKnowledgeResult
   | { error: "missing_scope" }
   | { error: "unknown_deck" }
+  | { error: "deck_required" }
   | { error: "subject_missing"; subjectName: string };
 
 export async function submitKnowledge(
@@ -45,6 +46,10 @@ export async function submitKnowledge(
 ): Promise<SubmitKnowledgeOutcome> {
   if (!hasScope(auth.scopes, "knowledge:write")) {
     return { error: "missing_scope" };
+  }
+
+  if (input.deck === undefined && input.sourceKind !== "book-quote") {
+    return { error: "deck_required" };
   }
 
   if (input.deck === undefined) {

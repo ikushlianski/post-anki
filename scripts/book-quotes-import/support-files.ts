@@ -14,14 +14,18 @@ export function defaultSupportDir(): string {
 }
 
 export const configSchema = z.object({
-  apiUrl: z.string().url().default(PRODUCTION_URL),
   litresBookIds: z.array(z.string().regex(/^\d+$/)).default([]),
   dailyLimit: z.number().int().min(1).max(100).default(10),
 });
 
 export type ImporterConfig = z.infer<typeof configSchema>;
 
-export async function loadConfig(supportDir: string): Promise<ImporterConfig> {
+export interface LoadedConfig {
+  config: ImporterConfig;
+  warnings: string[];
+}
+
+export async function loadConfig(supportDir: string): Promise<LoadedConfig> {
   let raw = "{}";
 
   try {
@@ -32,7 +36,13 @@ export async function loadConfig(supportDir: string): Promise<ImporterConfig> {
     }
   }
 
-  return configSchema.parse(JSON.parse(raw));
+  const parsed: unknown = JSON.parse(raw);
+  const warnings =
+    typeof parsed === "object" && parsed !== null && "apiUrl" in parsed
+      ? ["config.json apiUrl is ignored; use the --api-url flag to target a non-production address"]
+      : [];
+
+  return { config: configSchema.parse(parsed), warnings };
 }
 
 export async function readSecret(supportDir: string, name: string): Promise<string> {
@@ -71,15 +81,33 @@ export async function readSecret(supportDir: string, name: string): Promise<stri
 
 const filedKeysSchema = z.object({ keys: z.array(z.string()) });
 
-export async function loadFiledKeys(supportDir: string): Promise<Set<string>> {
+export interface LoadedFiledKeys {
+  keys: Set<string>;
+  warning: string | null;
+}
+
+export async function loadFiledKeys(supportDir: string): Promise<LoadedFiledKeys> {
   try {
     const raw = await fs.readFile(path.join(supportDir, "filed-keys.json"), "utf8");
 
-    return new Set(filedKeysSchema.parse(JSON.parse(raw)).keys);
+    return { keys: new Set(filedKeysSchema.parse(JSON.parse(raw)).keys), warning: null };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return new Set();
+      return { keys: new Set(), warning: null };
     }
+
+    return { keys: new Set(), warning: "filed-keys.json was unreadable and is treated as empty; the server skips duplicates" };
+  }
+}
+
+async function writeFileAtomic(file: string, content: string): Promise<void> {
+  const temp = `${file}.${process.pid}.tmp`;
+
+  try {
+    await fs.writeFile(temp, content, "utf8");
+    await fs.rename(temp, file);
+  } catch (error) {
+    await fs.rm(temp, { force: true });
 
     throw error;
   }
@@ -87,7 +115,7 @@ export async function loadFiledKeys(supportDir: string): Promise<Set<string>> {
 
 export async function saveFiledKeys(supportDir: string, keys: ReadonlySet<string>): Promise<void> {
   await fs.mkdir(supportDir, { recursive: true });
-  await fs.writeFile(path.join(supportDir, "filed-keys.json"), JSON.stringify({ keys: [...keys].sort() }), "utf8");
+  await writeFileAtomic(path.join(supportDir, "filed-keys.json"), JSON.stringify({ keys: [...keys].sort() }));
 }
 
 export const siteOutcomeSchema = z.object({
@@ -102,6 +130,7 @@ export const runStateSchema = z.object({
   filed: z.number().int(),
   alreadyPresent: z.number().int(),
   remainingUnfiled: z.number().int(),
+  warnings: z.array(z.string()).default([]),
   lastError: z.string().nullable(),
 });
 
@@ -109,5 +138,17 @@ export type RunState = z.infer<typeof runStateSchema>;
 
 export async function saveRunState(supportDir: string, state: RunState): Promise<void> {
   await fs.mkdir(supportDir, { recursive: true });
-  await fs.writeFile(path.join(supportDir, "state.json"), JSON.stringify(state, null, 2), "utf8");
+  await writeFileAtomic(path.join(supportDir, "state.json"), JSON.stringify(state, null, 2));
+}
+
+export async function recordRunFailure(supportDir: string, message: string, at: Date): Promise<void> {
+  let previous: RunState = { lastRunAt: at.toISOString(), sites: {}, filed: 0, alreadyPresent: 0, remainingUnfiled: 0, warnings: [], lastError: null };
+
+  try {
+    previous = runStateSchema.parse(JSON.parse(await fs.readFile(path.join(supportDir, "state.json"), "utf8")));
+  } catch {
+    // no usable previous state
+  }
+
+  await saveRunState(supportDir, { ...previous, lastRunAt: at.toISOString(), lastError: message });
 }

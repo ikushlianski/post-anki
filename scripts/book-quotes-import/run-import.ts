@@ -1,4 +1,4 @@
-import { formatRawText, groupByBook, oldestFirst, type BookQuote } from "./book-quote.js";
+import { bookQuoteSchema, formatOrigin, formatRawText, isValidKey, groupByBook, oldestFirst, type BookQuote } from "./book-quote.js";
 import type { KnowledgeSubmitter } from "./knowledge-submitter.js";
 import type { QuoteSource } from "./quote-source.js";
 import type { RunState } from "./support-files.js";
@@ -14,6 +14,7 @@ export interface ImportDeps {
   dryRun: boolean;
   now: () => Date;
   log: (line: string) => void;
+  warnings?: readonly string[];
 }
 
 export interface ImportResult {
@@ -43,8 +44,15 @@ export async function runImport(deps: ImportDeps): Promise<ImportResult> {
   }
 
   const unfiled = new Map<string, BookQuote>();
+  const warnings: string[] = [...(deps.warnings ?? [])];
 
   for (const quote of fetched) {
+    if (!bookQuoteSchema.safeParse(quote).success) {
+      warnings.push(`Skipped a ${quote.site} quote from "${formatOrigin(quote)}": ${isValidKey(quote.key) ? "invalid-quote-fields" : "invalid-quote-key"}`);
+
+      continue;
+    }
+
     if (!deps.filedKeys.has(quote.key) && !unfiled.has(quote.key)) {
       unfiled.set(quote.key, quote);
     }
@@ -61,7 +69,7 @@ export async function runImport(deps: ImportDeps): Promise<ImportResult> {
 
       if (deps.dryRun) {
         for (const quote of chunk) {
-          deps.log(`would file ${quote.key} [${group.origin}]\n${formatRawText(quote)}\n`);
+          deps.log(`would file ${quote.key} "${quote.bookTitle}": ${quote.text.slice(0, 60)}`);
         }
 
         continue;
@@ -99,6 +107,7 @@ export async function runImport(deps: ImportDeps): Promise<ImportResult> {
     filed,
     alreadyPresent,
     remainingUnfiled,
+    warnings,
     lastError: errors.length > 0 ? errors.join("; ") : null,
   };
 

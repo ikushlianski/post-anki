@@ -120,4 +120,33 @@ describe("runImport", () => {
     expect(saveFiledKeys).not.toHaveBeenCalled();
     expect(lines[0]).toContain("would file bq:lr:1:q000001");
   });
+
+  it("should print only the key, the book title and the first 60 characters of a quote in a dry run", async () => {
+    const lines: string[] = [];
+    const long = { ...quote(1), text: `${"a".repeat(60)}SECRETTAIL`, note: "private note" };
+
+    await runImport(deps({ sources: [source("LitRes", [long])], dryRun: true, log: (l) => lines.push(l) }));
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("Book 1");
+    expect(lines[0]).toContain("a".repeat(60));
+    expect(lines[0]).not.toMatch(/SECRETTAIL|private note/);
+  });
+
+  it("should skip a quote with an unusable key with a named warning and still file the others", async () => {
+    const submitter = fakeSubmitter();
+    const bad = { ...quote(1), key: "bq:lr:1:BAD KEY" };
+    const { state, failed } = await runImport(deps({ sources: [source("LitRes", [bad, quote(2)])], submitter }));
+
+    expect(submitter.batches[0]?.notes.map((n) => n.key)).toEqual([quote(2).key]);
+    expect(state.warnings).toEqual([expect.stringContaining("invalid-quote-key")]);
+    expect(state.warnings[0]).not.toContain("text 1");
+    expect(failed).toBe(false);
+  });
+
+  it("should carry setup warnings into the run result", async () => {
+    const { state } = await runImport(deps({ warnings: ["config warning"] }));
+
+    expect(state.warnings).toEqual(["config warning"]);
+  });
 });

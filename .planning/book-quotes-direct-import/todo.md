@@ -66,15 +66,15 @@
 
 ### Criteria
 - [ ] install.sh installs and loads a LaunchAgent that starts the import daily at 07:30 and uninstall.sh removes it.
-- [ ] check prints whether the agent is loaded, the last run time, the counts and the last error from the status file.
-- [ ] A failed run raises a macOS notification and leaves a non-zero exit in the log.
-- [ ] The log is under the user's Library Logs folder and holds no secret.
-- [ ] A written doc explains the install, the three secret command files, the config file and the manual run.
+- [x] check prints whether the agent is loaded, the last run time, the counts and the last error from the status file.
+- [x] A failed run raises a macOS notification and leaves a non-zero exit in the log.
+- [x] The log is under the user's Library Logs folder and holds no secret.
+- [x] A written doc explains the install, the three secret command files, the config file and the manual run.
 
 ### Coding tasks
-- [ ] Add the LaunchAgent template, run.sh, install.sh, uninstall.sh and check, modelled on scripts/notion-sync-agent and scripts/mac-services, with a daily StartCalendarInterval and logs in the user's Library Logs folder.
-- [ ] Add the failure notification and status read-out, and test run.sh with the dry-run flag on this Mac without installing the agent into the real launchd domain until the owner confirms.
-- [ ] Write the docs: install, the Yandex token, LitRes login and Post Anki token command files, the config file, the manual run and how to remove everything.
+- [x] Add the LaunchAgent template, run.sh, install.sh, uninstall.sh and check, modelled on scripts/notion-sync-agent and scripts/mac-services, with a daily StartCalendarInterval and logs in the user's Library Logs folder.
+- [x] Add the failure notification and status read-out, and test run.sh with the dry-run flag on this Mac without installing the agent into the real launchd domain until the owner confirms.
+- [x] Write the docs: install, the Yandex token, LitRes login and Post Anki token command files, the config file, the manual run and how to remove everything.
 
 ### Notes
 - Owns the launchd files and docs inside scripts/book-quotes-import. Depends on book-quotes-importer.

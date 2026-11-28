@@ -24,21 +24,39 @@ export function sha256Prefix(value: string): string {
   return createHash("sha256").update(value).digest("hex").slice(0, 16);
 }
 
+export function isValidKey(key: string): boolean {
+  return KEY_PATTERN.test(key);
+}
+
+function composeKey(prefix: string, book: string, id: string): string {
+  const key = `${prefix}:${book}:${id}`.toLowerCase();
+
+  if (isValidKey(key)) {
+    return key;
+  }
+
+  const cleanBook = book.toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+
+  if (!cleanBook) {
+    return "";
+  }
+
+  return `${prefix}:${cleanBook}:${createHash("sha256").update(`${book}\u0000${id}`).digest("hex").slice(0, 16)}`;
+}
+
 export function buildYandexKey(input: {
   bookUuid: string;
   quoteId?: string | null;
   position?: string | null;
   text: string;
 }): string {
-  const book = input.bookUuid.toLowerCase();
-  const id = input.quoteId?.toLowerCase() ?? "";
-  const suffix = /^[a-z0-9_-]{4,40}$/.test(id) ? id : sha256Prefix(input.position || input.text);
+  const id = input.quoteId?.trim() || sha256Prefix(input.position || input.text);
 
-  return `bq:ya:${book}:${suffix}`;
+  return composeKey("bq:ya", input.bookUuid, id);
 }
 
 export function buildLitresKey(artId: string, quoteUuid: string): string {
-  return `bq:lr:${artId}:${quoteUuid}`.toLowerCase();
+  return composeKey("bq:lr", artId, quoteUuid);
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };

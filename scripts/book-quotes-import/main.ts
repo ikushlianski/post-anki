@@ -3,14 +3,17 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { resolveApiUrl } from "./api-url.js";
 import { createMcpSubmitter } from "./knowledge-submitter.js";
 import { createLitresSource } from "./litres-client.js";
+import { redactSecrets } from "./redact.js";
 import { runImport } from "./run-import.js";
 import {
   defaultSupportDir,
   loadConfig,
   loadFiledKeys,
   readSecret,
+  recordRunFailure,
   saveFiledKeys,
   saveRunState,
 } from "./support-files.js";
@@ -32,13 +35,10 @@ async function ensureVenv(supportDir: string): Promise<string> {
   return python;
 }
 
-async function main(): Promise<number> {
-  const args = process.argv.slice(2);
+async function run(args: string[], secrets: string[], supportDir: string): Promise<number> {
   const dryRun = args.includes("--dry-run");
-  const urlFlag = args.indexOf("--api-url");
-  const supportDir = defaultSupportDir();
-  const config = await loadConfig(supportDir);
-  const apiUrl = urlFlag >= 0 ? (args[urlFlag + 1] ?? config.apiUrl) : config.apiUrl;
+  const apiUrl = resolveApiUrl(args);
+  const { config, warnings: configWarnings } = await loadConfig(supportDir);
   const sources: QuoteSource[] = [];
   const setupErrors: string[] = [];
 
@@ -46,6 +46,7 @@ async function main(): Promise<number> {
     const python = await ensureVenv(supportDir);
     const token = await readSecret(supportDir, "yandex-token-command");
 
+    secrets.push(token);
     sources.push(createYandexSource({ token, runDump: createPythonDumpRunner(python, path.join(here, "yandex_dump.py")) }));
   } catch (error) {
     setupErrors.push(`Yandex Books setup: ${error instanceof Error ? error.message : "failed"}`);
@@ -55,33 +56,51 @@ async function main(): Promise<number> {
     const login = await readSecret(supportDir, "litres-login-command");
     const password = await readSecret(supportDir, "litres-password-command");
 
+    secrets.push(login, password);
     sources.push(createLitresSource({ login, password, bookIds: config.litresBookIds }));
   } catch (error) {
     setupErrors.push(`LitRes setup: ${error instanceof Error ? error.message : "failed"}`);
   }
 
   const postAnkiToken = dryRun ? "dry-run" : await readSecret(supportDir, "postanki-token-command");
+
+  secrets.push(postAnkiToken);
+
   const submitter = createMcpSubmitter(apiUrl, postAnkiToken);
-  const filedKeys = await loadFiledKeys(supportDir);
+  const loadedKeys = await loadFiledKeys(supportDir);
+  const setupWarnings = [...configWarnings, ...(loadedKeys.warning ? [loadedKeys.warning] : [])];
 
   try {
     const { state, failed } = await runImport({
       sources,
       submitter,
-      filedKeys,
+      filedKeys: loadedKeys.keys,
       saveFiledKeys: (keys) => saveFiledKeys(supportDir, keys),
       dailyLimit: config.dailyLimit,
       dryRun,
       now: () => new Date(),
-      log: (line) => console.log(line),
+      log: (line) => console.log(redactSecrets(line, secrets)),
+      warnings: setupWarnings,
     });
-    const lastError = [...setupErrors, ...(state.lastError ? [state.lastError] : [])].join("; ") || null;
+    const lastError =
+      redactSecrets([...setupErrors, ...(state.lastError ? [state.lastError] : [])].join("; "), secrets) || null;
+    const sites = Object.fromEntries(
+      Object.entries(state.sites).map(([site, outcome]) => [
+        site,
+        { ...outcome, error: outcome.error === null ? null : redactSecrets(outcome.error, secrets) },
+      ]),
+    );
+    const warnings = state.warnings.map((warning) => redactSecrets(warning, secrets));
 
     if (!dryRun) {
-      await saveRunState(supportDir, { ...state, lastError });
+      await saveRunState(supportDir, { ...state, sites, warnings, lastError });
     }
 
     console.log(`filed=${state.filed} alreadyPresent=${state.alreadyPresent} remaining=${state.remainingUnfiled}`);
+
+    for (const warning of warnings) {
+      console.warn(warning);
+    }
 
     if (lastError) {
       console.error(lastError);
@@ -93,10 +112,24 @@ async function main(): Promise<number> {
   }
 }
 
-main().then(
-  (code) => process.exit(code),
-  (error: unknown) => {
-    console.error(error instanceof Error ? error.message : "Import failed");
-    process.exit(1);
-  },
-);
+async function main(): Promise<number> {
+  const args = process.argv.slice(2);
+  const supportDir = defaultSupportDir();
+  const secrets: string[] = [];
+
+  try {
+    return await run(args, secrets, supportDir);
+  } catch (error) {
+    const message = redactSecrets(error instanceof Error ? error.message : "Import failed", secrets);
+
+    console.error(message);
+
+    if (!args.includes("--dry-run")) {
+      await recordRunFailure(supportDir, message, new Date()).catch(() => undefined);
+    }
+
+    return 1;
+  }
+}
+
+main().then((code) => process.exit(code));

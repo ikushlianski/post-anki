@@ -3,6 +3,7 @@ import {
   buildLitresKey,
   buildYandexKey,
   formatRawText,
+  bookQuoteSchema,
   groupByBook,
   htmlToPlainText,
   MAX_RAW_TEXT_CHARS,
@@ -25,6 +26,34 @@ function quote(overrides: Partial<BookQuote> = {}): BookQuote {
     ...overrides,
   };
 }
+
+describe("quote key safety", () => {
+  it("should lower-case ids and keep the readable key when it is valid", () => {
+    expect(buildLitresKey("123", "ABC-DEF-1234")).toBe("bq:lr:123:abc-def-1234");
+  });
+
+  it("should swap an over-long id for a stable hash while keeping the book prefix", () => {
+    const key = buildLitresKey("123", "x".repeat(90));
+
+    expect(key).toMatch(/^bq:lr:123:[0-9a-f]{16}$/);
+    expect(key).toMatch(KEY_PATTERN);
+    expect(buildLitresKey("123", "x".repeat(90))).toBe(key);
+    expect(buildLitresKey("123", "x".repeat(91))).not.toBe(key);
+  });
+
+  it("should swap an id with forbidden characters for a hash", () => {
+    const key = buildYandexKey({ bookUuid: "b0000000-0000-4000-8000-000000000001", quoteId: "id with spaces/é", text: "t" });
+
+    expect(key).toMatch(/^bq:ya:b0000000-0000-4000-8000-000000000001:[0-9a-f]{16}$/);
+  });
+
+  it("should produce a key the quote schema rejects when even the book part is unusable", () => {
+    const key = buildLitresKey("///", "q1234567");
+
+    expect(bookQuoteSchema.safeParse({ ...quote(), key }).success).toBe(false);
+    expect(bookQuoteSchema.safeParse(quote()).success).toBe(true);
+  });
+});
 
 describe("quote keys", () => {
   it("should give the same Yandex quote the same server-valid key on every run", () => {

@@ -43,6 +43,10 @@ export function registerWriteTools(server: McpServer, auth: RequestAuthContext):
           return errorResult("Missing scope knowledge:write");
         }
 
+        if (result.error === "deck_required") {
+          return errorResult("deck: Required (only sourceKind book-quote may omit the deck)");
+        }
+
         if (result.error === "unknown_deck") {
           const accepted = Object.keys(BUSINESS_DECK_TO_SUBJECT).join(", ");
 
