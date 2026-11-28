@@ -5,10 +5,11 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LOG_DIR="$HOME/Library/Logs/post-anki"
 LOG_FILE="$LOG_DIR/book-quotes.log"
 
+umask 077
 mkdir -p "$LOG_DIR"
 
 stamp() {
-  while IFS= read -r line; do
+  while IFS= read -r line || [ -n "$line" ]; do
     printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$line"
   done
 }

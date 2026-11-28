@@ -11,6 +11,12 @@ DOMAIN="gui/$(id -u)"
 
 install_agent() {
   local node_bin
+
+  if ! command -v node >/dev/null 2>&1; then
+    echo "node not found on PATH" >&2
+    exit 1
+  fi
+
   node_bin="$(dirname "$(command -v node)")"
 
   mkdir -p "$LOG_DIR" "$HOME/Library/LaunchAgents"
@@ -26,7 +32,20 @@ install_agent() {
   mv "$PLIST.tmp" "$PLIST"
 
   launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-  launchctl bootstrap "$DOMAIN" "$PLIST"
+
+  local attempt
+
+  for attempt in 1 2 3 4 5; do
+    if launchctl bootstrap "$DOMAIN" "$PLIST"; then
+      break
+    fi
+
+    if [ "$attempt" -eq 5 ]; then
+      exit 1
+    fi
+
+    sleep 1
+  done
 
   echo "Installed $LABEL (daily at 07:30)."
   echo "Log: $LOG_DIR/book-quotes.log"
