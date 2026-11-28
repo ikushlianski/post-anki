@@ -17,8 +17,8 @@
 - [ ] Everything the new Post Anki importer needs was already ported before deletion
 
 ### Coding tasks
-- [ ] Generate, but never apply, a migration that drops the tables used only by these imports; run the Me agent type check and its tests, and commit locally in that repo.
-- [ ] In the Me agent repo, find every file, setting, schedule, route, UI button, Inbox source, doc, test and env example line tied to the Yandex Books and LitRes sync, list them, and remove them while keeping unrelated features working.
+- [x] Generate, but never apply, a migration that drops the tables used only by these imports; run the Me agent type check and its tests, and commit locally in that repo.
+- [x] In the Me agent repo, find every file, setting, schedule, route, UI button, Inbox source, doc, test and env example line tied to the Yandex Books and LitRes sync, list them, and remove them while keeping unrelated features working.
 
 ### Notes
 
