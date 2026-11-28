@@ -135,4 +135,59 @@ describe("submitKnowledgeToSubject", () => {
       { kind: "ai-explanation", origin: "ChatGPT: CAP theorem" },
     );
   });
+
+  it("should store a highlighted book passage as the book-quote kind with the book as origin", async () => {
+    subjectOk();
+    vi.mocked(insertKeyedKnowledgeSources).mockResolvedValue([row("ks_1", "bq:ya:abcdef:0123456789abcdef")]);
+
+    await submitKnowledgeToSubject(
+      {
+        subjectPath: "Books",
+        notes: [note("bq:ya:abcdef:0123456789abcdef", "A quote")],
+        sourceKind: "book-quote",
+        origin: "Yandex Books: Deep Work",
+      },
+      { scopes: ["knowledge:write"] },
+    );
+
+    expect(insertKeyedKnowledgeSources).toHaveBeenCalledWith(
+      [{ importKey: "bq:ya:abcdef:0123456789abcdef", rawText: "A quote" }],
+      "sub_a",
+      undefined,
+      { kind: "book-quote", origin: "Yandex Books: Deep Work" },
+    );
+  });
+
+  it("should add nothing and not kick when a book quote key is sent again", async () => {
+    subjectOk();
+    vi.mocked(insertKeyedKnowledgeSources).mockResolvedValue([]);
+
+    const result = await submitKnowledgeToSubject(
+      { subjectPath: "Books", notes: [note("bq:lr:123456:uuid-1")], sourceKind: "book-quote", origin: "LitRes: Book" },
+      { scopes: ["*"] },
+    );
+
+    expect(result).toMatchObject({ created: 0, alreadyPresent: 1, sourceIds: [] });
+    expect(kickSourcesAfterAdd).not.toHaveBeenCalled();
+  });
+
+  it("should refuse a book quote without knowledge:write and file nothing", async () => {
+    const result = await submitKnowledgeToSubject(
+      { subjectPath: "Books", notes: [note()], sourceKind: "book-quote" },
+      { scopes: [] },
+    );
+
+    expect(result).toEqual({ error: "missing_scope" });
+    expect(insertKeyedKnowledgeSources).not.toHaveBeenCalled();
+  });
+
+  it("should accept every source kind and reject an unknown one at the tool schema", async () => {
+    const { knowledgeProvenanceSchema } = await import("./knowledge-provenance.js");
+
+    for (const kind of ["ai-session", "ai-explanation", "book-quote"]) {
+      expect(knowledgeProvenanceSchema.safeParse({ sourceKind: kind }).success).toBe(true);
+    }
+
+    expect(knowledgeProvenanceSchema.safeParse({ sourceKind: "other" }).success).toBe(false);
+  });
 });

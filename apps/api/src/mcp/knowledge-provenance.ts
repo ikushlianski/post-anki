@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-export const AI_SOURCE_KINDS = ["ai-session", "ai-explanation"] as const;
+export const AI_SOURCE_KINDS = ["ai-session", "ai-explanation", "book-quote"] as const;
 
 export const knowledgeProvenanceShape = {
   sourceKind: z
     .enum(AI_SOURCE_KINDS)
     .optional()
     .describe(
-      "Use ai-session for a condensed working session (e.g. a coding session) or ai-explanation for an AI answer. Omit for plain notes.",
+      "Use ai-session for a condensed working session (e.g. a coding session) ai-explanation for an AI answer, or book-quote for a highlighted book passage. Omit for plain notes.",
     ),
   origin: z
     .string()

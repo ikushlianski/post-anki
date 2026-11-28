@@ -11,14 +11,14 @@
 - A client with the knowledge-write token can file keyed notes marked as book quotes, and they are stored and listed with the book-quote kind.
 
 ### Criteria
-- [ ] A note filed with source kind book-quote is stored as a pending knowledge source with that kind and its origin.
-- [ ] Filing the same key twice still creates one source.
-- [ ] The existing ai-session and ai-explanation kinds and calls with no kind behave as before.
-- [ ] A token without the knowledge-write scope is still refused.
+- [x] A note filed with source kind book-quote is stored as a pending knowledge source with that kind and its origin.
+- [x] Filing the same key twice still creates one source.
+- [x] The existing ai-session and ai-explanation kinds and calls with no kind behave as before.
+- [x] A token without the knowledge-write scope is still refused.
 
 ### Coding tasks
-- [ ] Add co-located tests for the new kind next to the existing submit-knowledge tests: stored kind, repeat key adds nothing, unchanged old kinds, scope refusal. Update docs/send-to-post-anki-skill.md with the new kind.
-- [ ] Add the book-quote kind to the allowed source kinds of the MCP submit tools and to the shared source kind list, and make sure the knowledge sources list and the web and app screens show or tolerate it.
+- [x] Add co-located tests for the new kind next to the existing submit-knowledge tests: stored kind, repeat key adds nothing, unchanged old kinds, scope refusal. Update docs/send-to-post-anki-skill.md with the new kind.
+- [x] Add the book-quote kind to the allowed source kinds of the MCP submit tools and to the shared source kind list, and make sure the knowledge sources list and the web and app screens show or tolerate it.
 
 ### Notes
 - Owns apps/api/src/mcp/knowledge-provenance.ts, the submit-knowledge tools and their tests, and the shared source kind list in packages/shared.
