@@ -11,13 +11,14 @@ updated: 2026-09-04
 
 ### Scope
 - Book quotes highlighted in Yandex Books and LitRes reach Post Anki as raw knowledge without the owner doing anything, through a daily job that runs locally on the Mac.
-- The quote sync, classifier and Inbox already exist in the Me agent repo (the-me-agent), whose plan folder .planning/quotes-to-post-anki holds the full design: one MCP submit call with a stable quote key, book, author, source and note. Build on that plan instead of redoing it.
-- Out of scope: Deleting quotes at the source sites, and redesigning the Me agent Inbox.
+- Post Anki itself imports the owner's Yandex Books and LitRes quotes, with no Me agent in the path: a local daily job fetches them and files each into production Post Anki through the MCP tool submit_knowledge_to_subject under the subject Books.
+- The full design is in .planning/book-quotes-direct-import (spec.md and todo.md); this replaces the Me agent's quotes-to-post-anki plan.
+- Out of scope: Deleting quotes at the source sites, classifying quotes, and anything in the Me agent repo.
 
 ### Coding tasks
-- [ ] Write down how the daily quote job is installed, which Me agent settings and Post Anki token it needs (one address and one knowledge-write token), and how to run it by hand, in both repos' docs.
-- [ ] Add a local daily job on the Mac (a launchd job, like the Me agent's existing Yandex Books and calendar sync jobs) that runs the Yandex Books sync, which needs a local Python package, and the LitRes sync, then files each new confident quote into Post Anki. A failed run must be visible the next day.
-- [ ] Make Post Anki's knowledge-submit tool accept a book quote under any subject with its book, author, source site, note and date, so a repeated quote key adds nothing; this is the first task of the Me agent's quotes-to-post-anki plan (the-me-agent/.planning/quotes-to-post-anki/todo.md) and unblocks the rest.
+- [ ] Label book quotes with their own source kind in the MCP submit tools, with tests (plan focus area book-quote-source-kind).
+- [ ] Add the importer command that fetches Yandex Books and LitRes quotes, gives each a stable key and files them so a rerun adds nothing, with a dry-run flag (plan focus area book-quotes-importer).
+- [ ] Add the daily LaunchAgent with install, uninstall and check scripts, a log, a failure notification and written docs (plan focus area book-quotes-schedule).
 
 ### Notes
 - The daily quote job files into the production Post Anki database: its address is https://postanki.ilya.online with a knowledge-write token. It never uses a local or dev address.
