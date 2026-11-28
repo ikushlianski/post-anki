@@ -26,7 +26,7 @@ export function registerWriteTools(server: McpServer, auth: RequestAuthContext):
     {
       title: "Submit knowledge",
       description:
-        `File up to 100 keyed raw text notes as pending knowledge sources under the Business sub-subject mapped from the deck name. Raw text only, no cards. Needs the knowledge:write scope. Notes whose key already exists are skipped, so retrying a batch adds nothing. ${AI_SOURCE_GUIDANCE}`,
+        `File up to 100 keyed raw text notes as pending knowledge sources under the Business sub-subject mapped from the deck name, or with no subject when deck is omitted (the server then suggests one). Raw text only, no cards. Needs the knowledge:write scope. Notes whose key already exists are skipped, so retrying a batch adds nothing. ${AI_SOURCE_GUIDANCE}`,
       inputSchema: submitKnowledgeInputSchema.shape,
       outputSchema: submitKnowledgeResultSchema.shape,
       annotations: {

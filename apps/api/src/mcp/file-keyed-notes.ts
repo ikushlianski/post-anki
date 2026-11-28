@@ -16,7 +16,7 @@ export interface FileKeyedNotesResult {
 
 export async function fileKeyedNotes(
   notes: KeyedNote[],
-  subjectId: string,
+  subjectId: string | null,
   provenance: KnowledgeProvenance = {},
 ): Promise<FileKeyedNotesResult> {
   const byKey = new Map<string, { importKey: string; rawText: string }>();

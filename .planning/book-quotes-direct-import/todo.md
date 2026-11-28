@@ -35,20 +35,20 @@
 - Running npm run import:book-quotes files every new Yandex Books and LitRes quote into production Post Anki once, and running it again adds nothing.
 
 ### Criteria
-- [ ] Each quote becomes one note with the key bq:ya:<book>:<hash> or bq:lr:<art>:<quote id>, lowercase and 8 to 80 characters.
-- [ ] The note text has the book title, authors, site, date, the quote and the owner's own note when there is one.
+- [x] Each quote becomes one note with the key bq:ya:<book>:<hash> or bq:lr:<art>:<quote id>, lowercase and 8 to 80 characters.
+- [x] The note text has the book title, authors, site, date, the quote and the owner's own note when there is one.
 - [ ] A second run reports every quote as already present and creates nothing.
-- [ ] A dry run prints the notes and sends nothing.
-- [ ] When one site fails the other site is still filed, the failure is written to the status file and the exit code is not zero.
+- [x] A dry run prints the notes and sends nothing.
+- [x] When one site fails the other site is still filed, the failure is written to the status file and the exit code is not zero.
 - [ ] No secret appears in the repo, the log or the status file, and the target address defaults to https://postanki.ilya.online.
-- [ ] Nothing is ever deleted at either site.
+- [x] Nothing is ever deleted at either site.
 
 ### Coding tasks
-- [ ] Look first for a LitRes call that lists the books that have quotes (the web reader's own requests); if none is found, read the book ids from the non-secret config file in the PostAnki support folder and say so in the docs.
-- [ ] Write the pure parts with co-located tests: the key builders, the HTML-to-text cleanup, the raw-text layout, the grouping of notes by book and the 20000-character cap.
-- [ ] Write the LitRes client (login, quotes per book, one request per second, 30-second timeout) with tests against a fake HTTP server.
-- [ ] Write the Yandex fetch: a Python script adapted from the Me agent's dump_library.py with its pinned package version, a virtual environment under the support folder, and a TypeScript wrapper that reads its JSON and reports an unauthorized token plainly.
-- [ ] Write the MCP client step that calls submit_knowledge_to_subject per book with origin set to the site and title, reads the created and already-present counts, and writes the status file. Secrets come from one-line command files with mode 600; add the dry-run flag and the npm script import:book-quotes.
+- [x] Look first for a LitRes call that lists the books that have quotes (the web reader's own requests); if none is found, read the book ids from the non-secret config file in the PostAnki support folder and say so in the docs.
+- [x] Write the pure parts with co-located tests: the key builders, the HTML-to-text cleanup, the raw-text layout, the grouping of notes by book and the 20000-character cap.
+- [x] Write the LitRes client (login, quotes per book, one request per second, 30-second timeout) with tests against a fake HTTP server.
+- [x] Write the Yandex fetch: a Python script adapted from the Me agent's dump_library.py with its pinned package version, a virtual environment under the support folder, and a TypeScript wrapper that reads its JSON and reports an unauthorized token plainly.
+- [x] Write the MCP client step that calls submit_knowledge_to_subject per book with origin set to the site and title, reads the created and already-present counts, and writes the status file. Secrets come from one-line command files with mode 600; add the dry-run flag and the npm script import:book-quotes.
 
 ### Notes
 - Owns scripts/book-quotes-import and the import:book-quotes entry in the root package.json. Depends on book-quote-source-kind for the live check only.

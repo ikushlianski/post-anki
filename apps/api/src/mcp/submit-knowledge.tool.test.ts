@@ -76,6 +76,24 @@ describe("submitKnowledge", () => {
     expect(result).toMatchObject({ created: 1 });
   });
 
+  it("should file a note with no subject when no deck is given, so the server suggests one", async () => {
+    vi.mocked(insertKeyedKnowledgeSources).mockResolvedValue([row("ks_1", "bq:lr:1:aaaaaaaa")]);
+
+    const result = await submitKnowledge(
+      { notes: [note("bq:lr:1:aaaaaaaa")], sourceKind: "book-quote", origin: "LitRes: Book" },
+      { scopes: ["knowledge:write"] },
+    );
+
+    expect(result).toMatchObject({ subjectId: null, subjectName: null, created: 1 });
+    expect(resolveDeckSubjectId).not.toHaveBeenCalled();
+    expect(insertKeyedKnowledgeSources).toHaveBeenCalledWith(
+      [{ importKey: "bq:lr:1:aaaaaaaa", rawText: "Some note" }],
+      null,
+      undefined,
+      { kind: "book-quote", origin: "LitRes: Book" },
+    );
+  });
+
   it("should refuse an unknown deck and insert nothing", async () => {
     vi.mocked(resolveDeckSubjectId).mockResolvedValue({ error: "unknown_deck" });
 

@@ -12,7 +12,7 @@ export interface KeyedKnowledgeSourceItem {
 
 export async function insertKeyedKnowledgeSources(
   items: readonly KeyedKnowledgeSourceItem[],
-  subjectId: string,
+  subjectId: string | null,
   db: DbExecutor = getDb(),
   provenance: { kind?: string; origin?: string; status?: string } = {},
 ): Promise<KnowledgeSource[]> {

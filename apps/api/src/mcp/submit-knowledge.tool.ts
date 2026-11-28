@@ -17,14 +17,14 @@ export const knowledgeNotesSchema = z
   .max(MAX_SOURCES_PER_BATCH_ADD);
 
 export const submitKnowledgeInputSchema = z.object({
-  deck: z.string().trim().min(1),
+  deck: z.string().trim().min(1).optional(),
   notes: knowledgeNotesSchema,
   ...knowledgeProvenanceShape,
 });
 
 export const submitKnowledgeResultSchema = z.object({
-  subjectId: z.string(),
-  subjectName: z.string(),
+  subjectId: z.string().nullable(),
+  subjectName: z.string().nullable(),
   created: z.number().int(),
   alreadyPresent: z.number().int(),
   sourceIds: z.array(z.string()),
@@ -45,6 +45,15 @@ export async function submitKnowledge(
 ): Promise<SubmitKnowledgeOutcome> {
   if (!hasScope(auth.scopes, "knowledge:write")) {
     return { error: "missing_scope" };
+  }
+
+  if (input.deck === undefined) {
+    const filed = await fileKeyedNotes(input.notes, null, {
+      sourceKind: input.sourceKind,
+      origin: input.origin,
+    });
+
+    return { subjectId: null, subjectName: null, ...filed };
   }
 
   const resolved = await resolveDeckSubjectId(input.deck);
