@@ -17,7 +17,9 @@ This replaces the Me agent route in the-me-agent `.planning/quotes-to-post-anki`
 ## Rules
 
 - Production only: the job talks to https://postanki.ilya.online with a token that has the knowledge-write scope. A different address is accepted only when passed on purpose.
-- Nothing is ever deleted at Yandex Books or LitRes.
+- Nothing is ever deleted or changed at Yandex Books or LitRes. This is the most important rule while the job is in test mode: the source clients are read-only, and a test fails if they gain a delete call. Whether and how to remove quotes later is a separate decision after the owner trusts the import.
+- About 10 new quotes are filed per day (a daily cap, default 10, oldest first). A local list of already-filed keys keeps the daily fetch and send work from growing as the library grows, without removing anything at the source.
+- Quotes are filed without a subject, and Post Anki's own classification sorts each into a subject. There is no fixed Books subject.
 - Secrets stay out of the repo and out of logs. Each secret is read by running a one-line command stored in a private file (mode 600) under `~/Library/Application Support/PostAnki/book-quotes/`, the same convention as the send-selection Quick Action.
 - Dry run: a flag prints what would be filed and sends nothing.
 
