@@ -7,6 +7,21 @@ updated: 2026-09-04
 ---
 # Run todo
 
+## book-quotes-daily-ingest
+
+### Scope
+- Book quotes highlighted in Yandex Books and LitRes reach Post Anki as raw knowledge without the owner doing anything, through a daily job that runs locally on the Mac.
+- The quote sync, classifier and Inbox already exist in the Me agent repo (the-me-agent), whose plan folder .planning/quotes-to-post-anki holds the full design: one MCP submit call with a stable quote key, book, author, source and note. Build on that plan instead of redoing it.
+- Out of scope: Deleting quotes at the source sites, and redesigning the Me agent Inbox.
+
+### Coding tasks
+- [ ] Write down how the daily quote job is installed, which Me agent settings and Post Anki token it needs (one address and one knowledge-write token), and how to run it by hand, in both repos' docs.
+- [ ] Add a local daily job on the Mac (a launchd job, like the Me agent's existing Yandex Books and calendar sync jobs) that runs the Yandex Books sync, which needs a local Python package, and the LitRes sync, then files each new confident quote into Post Anki. A failed run must be visible the next day.
+- [ ] Make Post Anki's knowledge-submit tool accept a book quote under any subject with its book, author, source site, note and date, so a repeated quote key adds nothing; this is the first task of the Me agent's quotes-to-post-anki plan (the-me-agent/.planning/quotes-to-post-anki/todo.md) and unblocks the rest.
+
+### Notes
+
+
 ## mcp-anki-tools
 
 ### Scope
