@@ -8,7 +8,10 @@ struct AddKnowledgePiecesSection: View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach(Array(model.pieces.enumerated()), id: \.element.id) { position, piece in
                 AddKnowledgeComposer(
-                    text: Binding(get: { piece.text }, set: { model.setText($0, for: piece.id) }),
+                    text: Binding(
+                        get: { model.pieces.first { $0.id == piece.id }?.text ?? "" },
+                        set: { model.setText($0, for: piece.id) }
+                    ),
                     highlights: field(piece.id, \.highlights, []),
                     title: model.pieces.count > 1 ? "Piece \(position + 1)" : nil,
                     failure: piece.failure,
