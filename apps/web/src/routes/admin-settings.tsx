@@ -22,6 +22,8 @@ import { RetentionField } from '../subject-study-options/retention-field'
 import { StepsField } from '../subject-study-options/steps-field'
 import { DailyGoalField } from '../study-goal/daily-goal-field'
 import { MotivationSettingsField } from '../motivation/motivation-settings-form'
+import { listImportRuns } from '../run-history/run-history.api'
+import { RunHistorySection } from '../run-history/run-history-section'
 import { pageHead } from '../shared/page-title'
 
 export const Route = createFileRoute('/admin-settings')({
@@ -239,6 +241,8 @@ function AdminSettingsPage() {
         onCreate={(data) => createApiToken({ data })}
         onRevoke={(id) => revokeApiToken({ data: { id } })}
       />
+
+      <RunHistorySection onList={() => listImportRuns()} />
 
       <ChatUsagePanel />
 

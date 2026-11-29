@@ -61,14 +61,14 @@
 - The web Admin settings page lists past import runs read-only with outcome and details and says runs start from the Mac.
 
 ### Criteria
-- [ ] Runs are listed newest first with trigger, time, outcome and counts, and each opens to sites, warnings and error text.
-- [ ] An empty history and a failed load each show a plain message, and the rest of the page still works.
-- [ ] There is no button that starts a run.
-- [ ] Web tests and type check pass.
+- [x] Runs are listed newest first with trigger, time, outcome and counts, and each opens to sites, warnings and error text.
+- [x] An empty history and a failed load each show a plain message, and the rest of the page still works.
+- [x] There is no button that starts a run.
+- [x] Web tests and type check pass.
 
 ### Coding tasks
-- [ ] Add component tests for the list, the details, the empty state and the failed load.
-- [ ] Add a server function and a read-only run history section under apps/web/src/run-history and mount it in the admin settings route, with the runs-start-from-the-Mac line.
+- [x] Add component tests for the list, the details, the empty state and the failed load.
+- [x] Add a server function and a read-only run history section under apps/web/src/run-history and mount it in the admin settings route, with the runs-start-from-the-Mac line.
 
 ### Notes
 - Owns apps/web/src/run-history and apps/web/src/routes/admin-settings.tsx. Depends on run-record-api.
