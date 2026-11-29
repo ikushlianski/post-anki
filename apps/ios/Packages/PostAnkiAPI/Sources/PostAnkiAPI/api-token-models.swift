@@ -3,6 +3,7 @@ import Foundation
 public enum ApiTokenScope: String, Codable, Sendable, CaseIterable, Identifiable {
     case knowledgeWrite = "knowledge:write"
     case cardsWrite = "cards:write"
+    case importRunsWrite = "import-runs:write"
 
     public var id: String { rawValue }
 
@@ -10,6 +11,7 @@ public enum ApiTokenScope: String, Codable, Sendable, CaseIterable, Identifiable
         switch self {
         case .knowledgeWrite: "Add knowledge (notes and sources)"
         case .cardsWrite: "Create and edit cards"
+        case .importRunsWrite: "Report book quote import runs"
         }
     }
 

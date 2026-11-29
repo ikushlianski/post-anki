@@ -36,16 +36,16 @@
 - The iPhone and Mac Admin settings screen lists past import runs read-only, with a place for the Mac to add its Run now action.
 
 ### Criteria
-- [ ] Runs are listed newest first with outcome and counts, and each opens to sites, warnings and error text.
-- [ ] The iPhone shows a line that runs start from the Mac and no button.
-- [ ] Loading shows the last loaded list at once and refreshes in the background; a failed load says so plainly.
-- [ ] The token scope list in the app tolerates the new scope.
-- [ ] Package tests pass and the iOS and Mac targets build.
+- [x] Runs are listed newest first with outcome and counts, and each opens to sites, warnings and error text.
+- [x] The iPhone shows a line that runs start from the Mac and no button.
+- [x] Loading shows the last loaded list at once and refreshes in the background; a failed load says so plainly.
+- [x] The token scope list in the app tolerates the new scope.
+- [x] Package tests pass and the iOS and Mac targets build.
 
 ### Coding tasks
-- [ ] Add model tests, then build the iOS and Mac targets.
-- [ ] Add a shared run history section with a model, list and details to the Admin settings screen, an optional action slot, and the iPhone-only line that runs start from the Mac.
-- [ ] Add the run record models and an API call for GET /import-runs to Packages/PostAnkiAPI, plus the new scope case in the token models, with package tests.
+- [x] Add model tests, then build the iOS and Mac targets.
+- [x] Add a shared run history section with a model, list and details to the Admin settings screen, an optional action slot, and the iPhone-only line that runs start from the Mac.
+- [x] Add the run record models and an API call for GET /import-runs to Packages/PostAnkiAPI, plus the new scope case in the token models, with package tests.
 
 ### Notes
 - Owns apps/ios/Packages/PostAnkiAPI, apps/ios/Sources/Shared and apps/ios/Sources/PostAnkiIOS. Depends on run-record-api.

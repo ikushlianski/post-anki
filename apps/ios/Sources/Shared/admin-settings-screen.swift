@@ -8,8 +8,17 @@ struct AdminSettingsScreen: View {
     @State private var draftReviews = AdminSettingsLimits.defaultMaxReviewsPerDay
     @State private var reviewsTask: Task<Void, Never>?
 
-    init(model: AdminSettingsModel = AdminSettingsModel()) {
+    @State private var history: RunHistoryModel
+    private let historyAction: AnyView?
+
+    init(
+        model: AdminSettingsModel = AdminSettingsModel(),
+        history: RunHistoryModel = RunHistoryModel(),
+        historyAction: AnyView? = nil
+    ) {
         _model = State(initialValue: model)
+        _history = State(initialValue: history)
+        self.historyAction = historyAction
     }
 
     var body: some View {
@@ -25,6 +34,8 @@ struct AdminSettingsScreen: View {
                 settingsSections
             }
 
+            RunHistorySection(model: history, action: historyAction)
+
             ApiKeysSection()
         }
         .zoomFont(.body)
@@ -32,7 +43,12 @@ struct AdminSettingsScreen: View {
         .formStyle(.grouped)
         #endif
         .navigationTitle("Admin settings")
-        .refreshable { await model.load() }
+        .refreshable {
+            async let settings: Void = model.load()
+            async let runs: Void = history.load()
+
+            _ = await (settings, runs)
+        }
         .task {
             await model.load()
             draftCards = model.newCardsPerDay
