@@ -11,16 +11,16 @@
 
 ### Criteria
 - [ ] Pressing the button shows Running immediately and starts the installed importer with the button trigger.
-- [ ] If the importer is not installed no run starts and the screen says so.
-- [ ] If the start fails the screen returns to idle and says it could not be started.
-- [ ] While a run is going the button is disabled and shows Running, also when the run was started by the daily job.
-- [ ] When the run ends the result shows and the history refreshes.
+- [x] If the importer is not installed no run starts and the screen says so.
+- [x] If the start fails the screen returns to idle and says it could not be started.
+- [x] While a run is going the button is disabled and shows Running, also when the run was started by the daily job.
+- [x] When the run ends the result shows and the history refreshes.
 - [ ] The Mac app builds and tests pass, and a dev copy is relaunched.
 
 ### Coding tasks
 - [ ] Add tests for the launcher states (not installed, started, failed) and the running state, then build, run the Mac tests and relaunch the dev copy.
-- [ ] Add the Run import now button into the history section's action slot with immediate Running state, polling of running.json and state.json, rollback message on a failed start and a refresh of the history when the run ends.
-- [ ] Add a Mac-only launcher that finds out whether the agent is installed, writes the trigger-button marker, runs launchctl kickstart for the user domain and reports why it could not start.
+- [x] Add the Run import now button into the history section's action slot with immediate Running state, polling of running.json and state.json, rollback message on a failed start and a refresh of the history when the run ends.
+- [x] Add a Mac-only launcher that finds out whether the agent is installed, writes the trigger-button marker, runs launchctl kickstart for the user domain and reports why it could not start.
 
 ### Notes
 - Owns apps/ios/Sources/PostAnkiMac and its tests. Depends on importer-run-reporting and run-history-apple.

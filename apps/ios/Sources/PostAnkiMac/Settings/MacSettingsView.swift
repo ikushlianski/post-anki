@@ -35,6 +35,19 @@ enum MacSettingsPane: String, CaseIterable, Identifiable {
 struct MacSettingsView: View {
     static let maxWidth: CGFloat = 720
 
+    @State private var history: RunHistoryModel
+    @State private var runNow: BookQuotesRunNowModel
+
+    init() {
+        let history = RunHistoryModel()
+
+        _history = State(initialValue: history)
+        _runNow = State(initialValue: BookQuotesRunNowModel(
+            launcher: BookQuotesLiveLauncher(),
+            refreshHistory: { await history.load() }
+        ))
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -74,7 +87,7 @@ struct MacSettingsView: View {
         switch pane {
         case .general: MacGeneralSettingsPane()
         case .connection: SettingsScreen(showsAdminLink: false)
-        case .admin: AdminSettingsScreen()
+        case .admin: AdminSettingsScreen(history: history, historyAction: AnyView(BookQuotesRunNowButton(model: runNow)))
         }
     }
 }
