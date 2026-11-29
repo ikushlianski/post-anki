@@ -197,6 +197,7 @@ import {
   handleGetAdminSettings,
   handleUpdateAdminSettings,
 } from "./admin-settings/admin-settings.controller.js";
+import { handleCreateImportRun, handleListImportRuns } from "./import-run/import-run.controller.js";
 import { handleCreateApiToken, handleListApiTokens, handleRevokeApiToken } from "./api-token/api-token.controller.js";
 import { handleGetAccount, handleUpdateAccount } from "./account/account.controller.js";
 import {
@@ -1042,6 +1043,10 @@ async function route(
       return handleListApiTokens(req, res);
     case "revokeApiToken":
       return handleRevokeApiToken(req, res, id);
+    case "createImportRun":
+      return handleCreateImportRun(req, res);
+    case "listImportRuns":
+      return handleListImportRuns(req, res);
     case "getAccount":
       return handleGetAccount(req, res);
     case "updateAccount":

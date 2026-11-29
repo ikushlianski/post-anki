@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const API_TOKEN_SCOPES = ["knowledge:write", "cards:write"] as const;
+export const API_TOKEN_SCOPES = ["knowledge:write", "cards:write", "import-runs:write"] as const;
 
 export const apiTokenScopeSchema = z.enum(API_TOKEN_SCOPES);
 

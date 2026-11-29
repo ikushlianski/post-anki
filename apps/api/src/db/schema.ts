@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import type { ChatQueueProposal, ExtractionExample } from "@post-anki/shared";
+import type { ChatQueueProposal, ExtractionExample, ImportRunSite } from "@post-anki/shared";
 import {
   pgTable,
   text,
@@ -2719,4 +2719,26 @@ export const synthesisMiningClusters = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("synthesis_mining_clusters_run_idx").on(table.runId)],
+);
+
+export const importRuns = pgTable(
+  "import_runs",
+  {
+    runId: text("run_id").primaryKey(),
+    importer: text("importer").notNull().default("book-quotes"),
+    trigger: text("trigger").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }).notNull(),
+    outcome: text("outcome").notNull(),
+    sites: jsonb("sites").$type<ImportRunSite[]>().notNull(),
+    filed: integer("filed").notNull(),
+    alreadyPresent: integer("already_present").notNull(),
+    skipped: integer("skipped").notNull(),
+    failed: integer("failed").notNull(),
+    remainingUnfiled: integer("remaining_unfiled").notNull(),
+    warnings: jsonb("warnings").$type<string[]>().notNull(),
+    errorText: text("error_text"),
+    postedAt: timestamp("posted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("import_runs_started_at_idx").on(table.startedAt)],
 );

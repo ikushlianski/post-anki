@@ -417,6 +417,8 @@ export const ROUTES: RouteDef[] = [
   { method: "POST", pattern: "/api-tokens", name: "createApiToken" },
   { method: "GET", pattern: "/api-tokens", name: "listApiTokens" },
   { method: "DELETE", pattern: /^\/api-tokens\/([^/]+)$/, name: "revokeApiToken", param: "id" },
+  { method: "POST", pattern: "/import-runs", name: "createImportRun" },
+  { method: "GET", pattern: "/import-runs", name: "listImportRuns" },
   { method: "GET", pattern: "/account", name: "getAccount" },
   { method: "PATCH", pattern: "/account", name: "updateAccount" },
   { method: "GET", pattern: "/admin/observability", name: "getAdminObservability" },

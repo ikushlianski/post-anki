@@ -1212,6 +1212,13 @@
       "when": 1795616138336,
       "tag": "0172_lean_morlocks",
       "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1795981006282,
+      "tag": "0173_boring_psylocke",
+      "breakpoints": true
     }
   ]
 }

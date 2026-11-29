@@ -10,6 +10,7 @@ import {
 const SCOPE_LABELS: Record<ApiTokenScope, string> = {
   'knowledge:write': 'Add knowledge (notes and sources)',
   'cards:write': 'Create and edit cards',
+  'import-runs:write': 'Report import runs',
 }
 
 function formatDate(iso: string | null): string {

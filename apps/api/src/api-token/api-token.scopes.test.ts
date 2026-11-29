@@ -21,6 +21,14 @@ describe("API_TOKEN_SCOPES", () => {
   });
 });
 
+describe("import-runs:write", () => {
+  it("should be a known scope that full access and the exact token both grant", () => {
+    expect(parseScopeList("import-runs:write")).toEqual(["import-runs:write"]);
+    expect(hasScope(["*"], "import-runs:write")).toBe(true);
+    expect(hasScope(["knowledge:write"], "import-runs:write")).toBe(false);
+  });
+});
+
 describe("parseScopeList", () => {
   it("should accept a comma-separated list with spaces around the names", () => {
     expect(parseScopeList(" knowledge:write , ")).toEqual(["knowledge:write"]);
