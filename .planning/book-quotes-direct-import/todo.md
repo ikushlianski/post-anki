@@ -112,18 +112,18 @@
 - The server stores one run record per importer run, accepts it only with the new token scope, and lists the newest runs for the signed-in owner.
 
 ### Criteria
-- [ ] A record posted with the import-runs write scope is stored once, and posting the same run again stores nothing new.
-- [ ] A token without the scope, and the knowledge-write token alone, are refused on the write endpoint.
-- [ ] The read endpoint returns the newest runs and refuses scoped tokens.
-- [ ] A record with an unknown field, such as quote text, is refused.
-- [ ] A migration for the table is generated and committed but not applied.
-- [ ] API type check and the touched tests pass.
+- [x] A record posted with the import-runs write scope is stored once, and posting the same run again stores nothing new.
+- [x] A token without the scope, and the knowledge-write token alone, are refused on the write endpoint.
+- [x] The read endpoint returns the newest runs and refuses scoped tokens.
+- [x] A record with an unknown field, such as quote text, is refused.
+- [x] A migration for the table is generated and committed but not applied.
+- [x] API type check and the touched tests pass.
 
 ### Coding tasks
-- [ ] Add co-located tests for scope refusal, repeat post, unknown field refusal, newest-first listing and scoped-token refusal on read.
-- [ ] Add POST /import-runs, which needs the new scope and stores a record once per runId, and GET /import-runs for the newest runs, owner only; register both routes.
-- [ ] Add the import_runs table to the schema and generate its migration with the db:generate script in apps/api; do not apply it.
-- [ ] Add the strict run record schema to packages/shared and the import-runs:write scope to the shared scope list, and update the web token form label for the new scope.
+- [x] Add co-located tests for scope refusal, repeat post, unknown field refusal, newest-first listing and scoped-token refusal on read.
+- [x] Add POST /import-runs, which needs the new scope and stores a record once per runId, and GET /import-runs for the newest runs, owner only; register both routes.
+- [x] Add the import_runs table to the schema and generate its migration with the db:generate script in apps/api; do not apply it.
+- [x] Add the strict run record schema to packages/shared and the import-runs:write scope to the shared scope list, and update the web token form label for the new scope.
 
 ### Notes
 - Owns apps/api/src/import-run, apps/api/src/db/schema.ts, apps/api/src/db/migrations, apps/api/src/router-table.ts, apps/api/src/router.ts, apps/api/src/api-server.ts, packages/shared/src/import-run.ts, packages/shared/src/api-token.ts and apps/web/src/admin-settings/api-tokens-section.tsx.
