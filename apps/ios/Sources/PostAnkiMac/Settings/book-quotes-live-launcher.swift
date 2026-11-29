@@ -69,8 +69,19 @@ struct BookQuotesLiveLauncher: BookQuotesLauncher {
         }
     }
 
+    static let staleRunningAge: TimeInterval = 6 * 60 * 60
+
     func isRunning() -> Bool {
-        FileManager.default.fileExists(atPath: runningURL.path)
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: runningURL.path) else { return false }
+
+        if let modified = attributes[.modificationDate] as? Date,
+           Date().timeIntervalSince(modified) > Self.staleRunningAge { return false }
+
+        guard let data = try? Data(contentsOf: runningURL),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let pid = (object["pid"] as? NSNumber)?.int32Value else { return true }
+
+        return kill(pid, 0) == 0 || errno == EPERM
     }
 
     func lastResult() -> BookQuotesLastResult? {

@@ -5,6 +5,8 @@ import { importRunRecordSchema, type ImportRunRecord } from "@post-anki/shared";
 export const PENDING_RUNS_DIR = "pending-runs";
 export const MAX_PENDING_RUNS = 100;
 export const POST_TIMEOUT_MS = 15_000;
+export const STALE_TEMP_MS = 24 * 60 * 60 * 1000;
+const RETRYABLE_CLIENT_STATUSES = new Set([401, 403, 408, 429]);
 
 export interface PostPendingDeps {
   supportDir: string;
@@ -57,11 +59,35 @@ export async function enqueueRun(supportDir: string, record: ImportRunRecord, lo
   }
 }
 
+async function sweepStaleTemps(dir: string): Promise<void> {
+  let names: string[];
+
+  try {
+    names = await fs.readdir(dir);
+  } catch {
+    return;
+  }
+
+  for (const name of names.filter((n) => n.endsWith(".tmp"))) {
+    const file = path.join(dir, name);
+
+    try {
+      if (Date.now() - (await fs.stat(file)).mtimeMs > STALE_TEMP_MS) {
+        await fs.rm(file, { force: true });
+      }
+    } catch {
+      continue;
+    }
+  }
+}
+
 export async function postPendingRuns(deps: PostPendingDeps): Promise<void> {
   const doFetch = deps.fetchImpl ?? fetch;
   const dir = pendingDir(deps.supportDir);
 
   try {
+    await sweepStaleTemps(dir);
+
     for (const name of await pendingFiles(deps.supportDir)) {
       const file = path.join(dir, name);
       const parsed = importRunRecordSchema.safeParse(await readJson(file));
@@ -92,6 +118,9 @@ export async function postPendingRuns(deps: PostPendingDeps): Promise<void> {
 
       if (status === 200 || status === 201) {
         await fs.rm(file, { force: true });
+      } else if (status >= 400 && status < 500 && !RETRYABLE_CLIENT_STATUSES.has(status)) {
+        await fs.rm(file, { force: true });
+        deps.log(`run history post rejected with ${status}; dropped ${name}`);
       } else {
         deps.log(`run history post answered ${status}; ${name} kept for the next run`);
       }

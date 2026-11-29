@@ -96,8 +96,27 @@ struct BookQuotesLiveLauncherTests {
         #expect(!live.isRunning())
 
         try FileManager.default.createDirectory(at: live.supportDirectory, withIntermediateDirectories: true)
-        try Data("{}".utf8).write(to: live.runningURL)
+        try Data(#"{"pid":\#(getpid())}"#.utf8).write(to: live.runningURL)
 
         #expect(live.isRunning())
+    }
+
+    @Test func shouldNotTreatARunningFileOfADeadProcessAsRunning() throws {
+        let live = launcher(home: try makeHome(installed: true), calls: Calls())
+
+        try FileManager.default.createDirectory(at: live.supportDirectory, withIntermediateDirectories: true)
+        try Data(#"{"pid":2147483646}"#.utf8).write(to: live.runningURL)
+
+        #expect(!live.isRunning())
+    }
+
+    @Test func shouldNotTreatARunningFileOlderThanSixHoursAsRunning() throws {
+        let live = launcher(home: try makeHome(installed: true), calls: Calls())
+
+        try FileManager.default.createDirectory(at: live.supportDirectory, withIntermediateDirectories: true)
+        try Data(#"{"pid":\#(getpid())}"#.utf8).write(to: live.runningURL)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-7 * 3600)], ofItemAtPath: live.runningURL.path)
+
+        #expect(!live.isRunning())
     }
 }

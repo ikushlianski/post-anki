@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, mkdir, writeFile, utimes } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { ImportRunRecord } from "@post-anki/shared";
@@ -121,5 +121,38 @@ describe("pending run queue", () => {
     await postPendingRuns({ supportDir: d, apiUrl: "https://example.test", token: "t", fetchImpl, log: () => {} });
 
     expect(await pendingNames(d)).toEqual([]);
+  });
+
+  it("should drop a record the server permanently rejects and keep one it may accept later", async () => {
+    const d = await dir();
+    const logs: string[] = [];
+    const statuses = [422, 429, 401, 403, 408];
+    let call = 0;
+    const fetchImpl = (async () => new Response("{}", { status: statuses[call++] ?? 500 })) as unknown as typeof fetch;
+
+    for (const n of [1, 2, 3, 4, 5]) {
+      await enqueueRun(d, record(n), () => {});
+    }
+
+    await postPendingRuns({ supportDir: d, apiUrl: "https://example.test", token: "pat_x", fetchImpl, log: (line) => logs.push(line) });
+
+    expect(await pendingNames(d)).toHaveLength(4);
+    expect(logs.filter((line) => line.includes("422"))).toHaveLength(1);
+    expect(logs.join("\n")).not.toContain("pat_x");
+  });
+
+  it("should sweep temp files older than a day and leave fresh ones", async () => {
+    const d = await dir();
+    const old = path.join(d, "pending-runs", "a.json.1.tmp");
+    const fresh = path.join(d, "pending-runs", "b.json.2.tmp");
+    const longAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+
+    await mkdir(path.join(d, "pending-runs"));
+    await writeFile(old, "x");
+    await writeFile(fresh, "x");
+    await utimes(old, longAgo, longAgo);
+    await postPendingRuns({ supportDir: d, apiUrl: "https://example.test", token: "t", fetchImpl: (async () => new Response("{}")) as unknown as typeof fetch, log: () => {} });
+
+    expect(await pendingNames(d)).toEqual(["b.json.2.tmp"]);
   });
 });

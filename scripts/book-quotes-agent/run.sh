@@ -24,8 +24,7 @@ log() {
 trigger="daily"
 consumed="$MARKER.consumed.$$"
 
-if mv "$MARKER" "$consumed" 2>/dev/null; then
-  rm -f "$consumed"
+if [ -e "$MARKER" ]; then
   trigger="button"
 fi
 
@@ -69,6 +68,10 @@ if ! try_claim_running; then
 fi
 
 owns_running=1
+
+if [ "$trigger" = "button" ] && mv "$MARKER" "$consumed" 2>/dev/null; then
+  rm -f "$consumed"
+fi
 
 cd "$REPO_ROOT"
 

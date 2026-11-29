@@ -23,6 +23,8 @@ final class BookQuotesRunNowModel {
     private let refreshHistory: @MainActor () async -> Void
     private let pause: @Sendable () async -> Void
     private let startGraceTicks: Int
+    private let now: @Sendable () -> Date
+    private var pressedAt = Date.distantFuture
     private var watchTask: Task<Void, Never>?
     private var baselineRunAt: String?
     private var sawRunning = false
@@ -32,8 +34,10 @@ final class BookQuotesRunNowModel {
         launcher: BookQuotesLauncher,
         refreshHistory: @escaping @MainActor () async -> Void,
         pause: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(2)) },
-        startGraceTicks: Int = 3
+        startGraceTicks: Int = 3,
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.now = now
         self.launcher = launcher
         self.refreshHistory = refreshHistory
         self.pause = pause
@@ -42,9 +46,14 @@ final class BookQuotesRunNowModel {
 
     var isBusy: Bool { state == .starting || state == .running }
     var canPress: Bool { !isBusy && state != .unavailable }
+    var isWatching: Bool { watchTask != nil }
 
     func prepare() async {
-        guard !isBusy else { return }
+        if isBusy {
+            if watchTask == nil { beginWatching() }
+
+            return
+        }
 
         if await launcher.availability() == .sandboxed {
             state = .unavailable
@@ -73,6 +82,7 @@ final class BookQuotesRunNowModel {
             return
         }
 
+        pressedAt = now()
         baselineRunAt = launcher.lastResult()?.lastRunAt
         sawRunning = false
         waitedTicks = 0
@@ -102,7 +112,7 @@ final class BookQuotesRunNowModel {
             return true
         }
 
-        if sawRunning || launcher.lastResult()?.lastRunAt != baselineRunAt {
+        if sawRunning || launcher.lastResult()?.lastRunAt != baselineRunAt || finishedAfterPress() {
             await finish()
 
             return false
@@ -117,6 +127,13 @@ final class BookQuotesRunNowModel {
         }
 
         return true
+    }
+
+    private func finishedAfterPress() -> Bool {
+        guard let lastRunAt = launcher.lastResult()?.lastRunAt,
+              let date = ISO8601DateFormatter().date(from: lastRunAt) else { return false }
+
+        return date >= pressedAt
     }
 
     private func beginWatching() {

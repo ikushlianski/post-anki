@@ -171,4 +171,42 @@ struct BookQuotesRunNowModelTests {
 
         #expect(model.state == .running)
     }
+
+    @Test func shouldRestartWatchingAndSettleWhenTheScreenComesBackWhileRunning() async {
+        let launcher = FakeLauncher()
+
+        launcher.running = true
+
+        let model = makeModel(launcher)
+
+        await model.prepare()
+        model.stopWatching()
+
+        #expect(!model.isWatching)
+
+        launcher.running = false
+        launcher.result = result(at: "new")
+
+        await model.prepare()
+
+        #expect(model.isWatching)
+
+        _ = await model.tick()
+
+        #expect(model.state == .finished(message: "The import finished: 4 filed, 2 already there, 1 waiting.", isError: false))
+    }
+
+    @Test func shouldNotReportAStartFailureWhenAFinishedRunIsNewerThanThePress() async {
+        let launcher = FakeLauncher()
+        let pressTime = ISO8601DateFormatter().date(from: "2026-11-29T08:00:00Z") ?? Date()
+        let model = BookQuotesRunNowModel(launcher: launcher, refreshHistory: {}, pause: {}, startGraceTicks: 1, now: { pressTime })
+
+        launcher.result = result(at: "2026-11-29T08:00:05Z")
+
+        await model.press()
+
+        #expect(!(await model.tick()))
+        #expect(model.state != .failedToStart)
+        #expect(model.state == .finished(message: "The import finished: 4 filed, 2 already there, 1 waiting.", isError: false))
+    }
 }
