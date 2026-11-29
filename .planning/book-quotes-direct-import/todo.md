@@ -1,5 +1,134 @@
 # book-quotes-direct-import
 
+## mac-run-now-button
+
+### Scope
+- Work happens in apps/ios Sources/PostAnkiMac. A Run import now button on the Mac that starts the installed importer and shows running state and result.
+- Out of scope: iPhone and web buttons, and any change to the importer.
+
+### Goal
+- On the Mac the owner presses Run import now, sees Running at once, then the result, or a plain message when the importer is not installed.
+
+### Criteria
+- [ ] Pressing the button shows Running immediately and starts the installed importer with the button trigger.
+- [ ] If the importer is not installed no run starts and the screen says so.
+- [ ] If the start fails the screen returns to idle and says it could not be started.
+- [ ] While a run is going the button is disabled and shows Running, also when the run was started by the daily job.
+- [ ] When the run ends the result shows and the history refreshes.
+- [ ] The Mac app builds and tests pass, and a dev copy is relaunched.
+
+### Coding tasks
+- [ ] Add tests for the launcher states (not installed, started, failed) and the running state, then build, run the Mac tests and relaunch the dev copy.
+- [ ] Add the Run import now button into the history section's action slot with immediate Running state, polling of running.json and state.json, rollback message on a failed start and a refresh of the history when the run ends.
+- [ ] Add a Mac-only launcher that finds out whether the agent is installed, writes the trigger-button marker, runs launchctl kickstart for the user domain and reports why it could not start.
+
+### Notes
+- Owns apps/ios/Sources/PostAnkiMac and its tests. Depends on importer-run-reporting and run-history-apple.
+
+
+## run-history-apple
+
+### Scope
+- Work happens in apps/ios Sources/Shared and Packages/PostAnkiAPI. A read-only run history section in the shared Admin settings screen for iPhone and Mac, with a slot the Mac can fill with an action.
+- Out of scope: The Mac button itself, and the server.
+
+### Goal
+- The iPhone and Mac Admin settings screen lists past import runs read-only, with a place for the Mac to add its Run now action.
+
+### Criteria
+- [ ] Runs are listed newest first with outcome and counts, and each opens to sites, warnings and error text.
+- [ ] The iPhone shows a line that runs start from the Mac and no button.
+- [ ] Loading shows the last loaded list at once and refreshes in the background; a failed load says so plainly.
+- [ ] The token scope list in the app tolerates the new scope.
+- [ ] Package tests pass and the iOS and Mac targets build.
+
+### Coding tasks
+- [ ] Add model tests, then build the iOS and Mac targets.
+- [ ] Add a shared run history section with a model, list and details to the Admin settings screen, an optional action slot, and the iPhone-only line that runs start from the Mac.
+- [ ] Add the run record models and an API call for GET /import-runs to Packages/PostAnkiAPI, plus the new scope case in the token models, with package tests.
+
+### Notes
+- Owns apps/ios/Packages/PostAnkiAPI, apps/ios/Sources/Shared and apps/ios/Sources/PostAnkiIOS. Depends on run-record-api.
+
+
+## run-history-web
+
+### Scope
+- Work happens in apps/web. A read-only run history list in the web Admin settings page with a line saying runs start from the Mac.
+- Out of scope: A run button, and the server.
+
+### Goal
+- The web Admin settings page lists past import runs read-only with outcome and details and says runs start from the Mac.
+
+### Criteria
+- [ ] Runs are listed newest first with trigger, time, outcome and counts, and each opens to sites, warnings and error text.
+- [ ] An empty history and a failed load each show a plain message, and the rest of the page still works.
+- [ ] There is no button that starts a run.
+- [ ] Web tests and type check pass.
+
+### Coding tasks
+- [ ] Add component tests for the list, the details, the empty state and the failed load.
+- [ ] Add a server function and a read-only run history section under apps/web/src/run-history and mount it in the admin settings route, with the runs-start-from-the-Mac line.
+
+### Notes
+- Owns apps/web/src/run-history and apps/web/src/routes/admin-settings.tsx. Depends on run-record-api.
+
+
+## importer-run-reporting
+
+### Scope
+- Work happens in scripts/book-quotes-import and scripts/book-quotes-agent. The importer builds, cleans, queues and posts a run record; run.sh passes the trigger and tracks the running state.
+- Out of scope: The server, the screens, and any delete or change at Yandex Books or LitRes.
+
+### Goal
+- Every real import run, daily or by button, ends with a cleaned run record sent to Post Anki or kept on the Mac for the next run, and the import result never depends on the post.
+
+### Criteria
+- [ ] The record has the trigger, start and end time, per-site outcome, filed, skipped, already present, failed, remaining and warnings, and no quote text.
+- [ ] A secret in an error or warning never reaches the record, the queue or the log.
+- [ ] When the post fails the exit code is unchanged and the record is sent first at the next run, oldest first.
+- [ ] run.sh sets the trigger to button when the marker file exists and daily otherwise, and refuses a second run at the same time.
+- [ ] A dry run posts and queues nothing.
+- [ ] The source clients still have no delete call and the existing read-only test passes.
+- [ ] Importer tests and type check pass.
+
+### Coding tasks
+- [ ] Add co-located tests for the record, redaction, queue retry, unchanged exit code on a failed post and no post on a dry run.
+- [ ] Change run.sh to pick the trigger from the trigger-button marker file, pass it to the importer, write and remove running.json, and refuse a second concurrent run; update the agent README.
+- [ ] Add a pending-runs queue in the support folder and a poster that sends queued records oldest first with a 15 second timeout, ignores failures, and keeps at most 100 files.
+- [ ] Make the import count skipped and failed quotes, and have main.ts take a trigger flag, note the start time, and build the run record from the run result with every text cleaned by the existing secret cleaner.
+
+### Notes
+- Owns scripts/book-quotes-import and scripts/book-quotes-agent. Depends on run-record-api.
+
+
+## run-record-api
+
+### Scope
+- Work happens in apps/api and packages/shared. Store one record per importer run behind an authenticated write endpoint with its own token scope, and a read endpoint for the owner.
+- Out of scope: The importer, the screens, applying the migration, and any change to scope checks of other routes.
+
+### Goal
+- The server stores one run record per importer run, accepts it only with the new token scope, and lists the newest runs for the signed-in owner.
+
+### Criteria
+- [ ] A record posted with the import-runs write scope is stored once, and posting the same run again stores nothing new.
+- [ ] A token without the scope, and the knowledge-write token alone, are refused on the write endpoint.
+- [ ] The read endpoint returns the newest runs and refuses scoped tokens.
+- [ ] A record with an unknown field, such as quote text, is refused.
+- [ ] A migration for the table is generated and committed but not applied.
+- [ ] API type check and the touched tests pass.
+
+### Coding tasks
+- [ ] Add co-located tests for scope refusal, repeat post, unknown field refusal, newest-first listing and scoped-token refusal on read.
+- [ ] Add POST /import-runs, which needs the new scope and stores a record once per runId, and GET /import-runs for the newest runs, owner only; register both routes.
+- [ ] Add the import_runs table to the schema and generate its migration with the db:generate script in apps/api; do not apply it.
+- [ ] Add the strict run record schema to packages/shared and the import-runs:write scope to the shared scope list, and update the web token form label for the new scope.
+
+### Notes
+- Owns apps/api/src/import-run, apps/api/src/db/schema.ts, apps/api/src/db/migrations, apps/api/src/router-table.ts, apps/api/src/router.ts, apps/api/src/api-server.ts, packages/shared/src/import-run.ts, packages/shared/src/api-token.ts and apps/web/src/admin-settings/api-tokens-section.tsx.
+
+
 ## me-agent-removal
 
 ### Scope
