@@ -149,4 +149,12 @@ describe("runImport", () => {
 
     expect(state.warnings).toEqual(["config warning"]);
   });
+
+  it("should count skipped quotes and quotes whose batch could not be filed", async () => {
+    const bad = { ...quote(1), key: "bq:lr:1:BAD KEY" };
+    const submitter: KnowledgeSubmitter = { submit: async () => Promise.reject(new Error("refused")), close: async () => {} };
+    const result = await runImport(deps({ sources: [source("LitRes", [bad, quote(2), quote(3)])], submitter }));
+
+    expect(result).toMatchObject({ skipped: 1, failedQuotes: 2, failed: true });
+  });
 });

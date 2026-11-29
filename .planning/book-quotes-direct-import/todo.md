@@ -84,19 +84,19 @@
 - Every real import run, daily or by button, ends with a cleaned run record sent to Post Anki or kept on the Mac for the next run, and the import result never depends on the post.
 
 ### Criteria
-- [ ] The record has the trigger, start and end time, per-site outcome, filed, skipped, already present, failed, remaining and warnings, and no quote text.
-- [ ] A secret in an error or warning never reaches the record, the queue or the log.
-- [ ] When the post fails the exit code is unchanged and the record is sent first at the next run, oldest first.
-- [ ] run.sh sets the trigger to button when the marker file exists and daily otherwise, and refuses a second run at the same time.
-- [ ] A dry run posts and queues nothing.
-- [ ] The source clients still have no delete call and the existing read-only test passes.
-- [ ] Importer tests and type check pass.
+- [x] The record has the trigger, start and end time, per-site outcome, filed, skipped, already present, failed, remaining and warnings, and no quote text.
+- [x] A secret in an error or warning never reaches the record, the queue or the log.
+- [x] When the post fails the exit code is unchanged and the record is sent first at the next run, oldest first.
+- [x] run.sh sets the trigger to button when the marker file exists and daily otherwise, and refuses a second run at the same time.
+- [x] A dry run posts and queues nothing.
+- [x] The source clients still have no delete call and the existing read-only test passes.
+- [x] Importer tests and type check pass.
 
 ### Coding tasks
-- [ ] Add co-located tests for the record, redaction, queue retry, unchanged exit code on a failed post and no post on a dry run.
-- [ ] Change run.sh to pick the trigger from the trigger-button marker file, pass it to the importer, write and remove running.json, and refuse a second concurrent run; update the agent README.
-- [ ] Add a pending-runs queue in the support folder and a poster that sends queued records oldest first with a 15 second timeout, ignores failures, and keeps at most 100 files.
-- [ ] Make the import count skipped and failed quotes, and have main.ts take a trigger flag, note the start time, and build the run record from the run result with every text cleaned by the existing secret cleaner.
+- [x] Add co-located tests for the record, redaction, queue retry, unchanged exit code on a failed post and no post on a dry run.
+- [x] Change run.sh to pick the trigger from the trigger-button marker file, pass it to the importer, write and remove running.json, and refuse a second concurrent run; update the agent README.
+- [x] Add a pending-runs queue in the support folder and a poster that sends queued records oldest first with a 15 second timeout, ignores failures, and keeps at most 100 files.
+- [x] Make the import count skipped and failed quotes, and have main.ts take a trigger flag, note the start time, and build the run record from the run result with every text cleaned by the existing secret cleaner.
 
 ### Notes
 - Owns scripts/book-quotes-import and scripts/book-quotes-agent. Depends on run-record-api.

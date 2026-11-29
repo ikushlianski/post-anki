@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +8,8 @@ import { resolveApiUrl } from "./api-url.js";
 import { createMcpSubmitter } from "./knowledge-submitter.js";
 import { createLitresSource } from "./litres-client.js";
 import { redactSecrets } from "./redact.js";
+import { reportRun, type RunContext } from "./report-run.js";
+import { parseTrigger } from "./run-record.js";
 import { runImport } from "./run-import.js";
 import {
   defaultSupportDir,
@@ -35,9 +38,12 @@ async function ensureVenv(supportDir: string): Promise<string> {
   return python;
 }
 
-async function run(args: string[], secrets: string[], supportDir: string): Promise<number> {
+async function run(args: string[], secrets: string[], supportDir: string, ctx: RunContext): Promise<number> {
   const dryRun = args.includes("--dry-run");
   const apiUrl = resolveApiUrl(args);
+
+  ctx.apiUrl = apiUrl;
+
   const { config, warnings: configWarnings } = await loadConfig(supportDir);
   const sources: QuoteSource[] = [];
   const setupErrors: string[] = [];
@@ -49,7 +55,10 @@ async function run(args: string[], secrets: string[], supportDir: string): Promi
     secrets.push(token);
     sources.push(createYandexSource({ token, runDump: createPythonDumpRunner(python, path.join(here, "yandex_dump.py")) }));
   } catch (error) {
-    setupErrors.push(`Yandex Books setup: ${error instanceof Error ? error.message : "failed"}`);
+    const message = error instanceof Error ? error.message : "failed";
+
+    setupErrors.push(`Yandex Books setup: ${message}`);
+    ctx.setupFailures.push({ site: "Yandex Books", message });
   }
 
   try {
@@ -59,19 +68,23 @@ async function run(args: string[], secrets: string[], supportDir: string): Promi
     secrets.push(login, password);
     sources.push(createLitresSource({ login, password, bookIds: config.litresBookIds }));
   } catch (error) {
-    setupErrors.push(`LitRes setup: ${error instanceof Error ? error.message : "failed"}`);
+    const message = error instanceof Error ? error.message : "failed";
+
+    setupErrors.push(`LitRes setup: ${message}`);
+    ctx.setupFailures.push({ site: "LitRes", message });
   }
 
   const postAnkiToken = dryRun ? "dry-run" : await readSecret(supportDir, "postanki-token-command");
 
   secrets.push(postAnkiToken);
+  ctx.postAnkiToken = dryRun ? null : postAnkiToken;
 
   const submitter = createMcpSubmitter(apiUrl, postAnkiToken);
   const loadedKeys = await loadFiledKeys(supportDir);
   const setupWarnings = [...configWarnings, ...(loadedKeys.warning ? [loadedKeys.warning] : [])];
 
   try {
-    const { state, failed } = await runImport({
+    const { state, failed, skipped, failedQuotes } = await runImport({
       sources,
       submitter,
       filedKeys: loadedKeys.keys,
@@ -92,8 +105,12 @@ async function run(args: string[], secrets: string[], supportDir: string): Promi
     );
     const warnings = state.warnings.map((warning) => redactSecrets(warning, secrets));
 
+    const cleanState = { ...state, sites, warnings, lastError };
+
+    ctx.result = { state: cleanState, skipped, failedQuotes };
+
     if (!dryRun) {
-      await saveRunState(supportDir, { ...state, sites, warnings, lastError });
+      await saveRunState(supportDir, cleanState);
     }
 
     console.log(`filed=${state.filed} alreadyPresent=${state.alreadyPresent} remaining=${state.remainingUnfiled}`);
@@ -116,20 +133,29 @@ async function main(): Promise<number> {
   const args = process.argv.slice(2);
   const supportDir = defaultSupportDir();
   const secrets: string[] = [];
+  const dryRun = args.includes("--dry-run");
+  const trigger = parseTrigger(args);
+  const startedAt = new Date();
+  const runId = randomUUID();
+  const ctx: RunContext = { postAnkiToken: null, apiUrl: null, result: null, setupFailures: [] };
+  let code: number;
+  let crashMessage: string | null = null;
 
   try {
-    return await run(args, secrets, supportDir);
+    code = await run(args, secrets, supportDir, ctx);
   } catch (error) {
-    const message = redactSecrets(error instanceof Error ? error.message : "Import failed", secrets);
+    crashMessage = redactSecrets(error instanceof Error ? error.message : "Import failed", secrets);
+    code = 1;
+    console.error(crashMessage);
 
-    console.error(message);
-
-    if (!args.includes("--dry-run")) {
-      await recordRunFailure(supportDir, message, new Date()).catch(() => undefined);
+    if (!dryRun) {
+      await recordRunFailure(supportDir, crashMessage, new Date()).catch(() => undefined);
     }
-
-    return 1;
   }
+
+  await reportRun({ dryRun, runId, trigger, startedAt, ctx, crashMessage, secrets, supportDir });
+
+  return code;
 }
 
 main().then((code) => process.exit(code));

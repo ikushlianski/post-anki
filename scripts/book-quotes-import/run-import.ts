@@ -20,6 +20,8 @@ export interface ImportDeps {
 export interface ImportResult {
   state: RunState;
   failed: boolean;
+  skipped: number;
+  failedQuotes: number;
 }
 
 function describe(error: unknown): string {
@@ -45,10 +47,14 @@ export async function runImport(deps: ImportDeps): Promise<ImportResult> {
 
   const unfiled = new Map<string, BookQuote>();
   const warnings: string[] = [...(deps.warnings ?? [])];
+  let skipped = 0;
+  let failedQuotes = 0;
 
   for (const quote of fetched) {
     if (!bookQuoteSchema.safeParse(quote).success) {
       warnings.push(`Skipped a ${quote.site} quote from "${formatOrigin(quote)}": ${isValidKey(quote.key) ? "invalid-quote-fields" : "invalid-quote-key"}`);
+
+      skipped += 1;
 
       continue;
     }
@@ -95,6 +101,7 @@ export async function runImport(deps: ImportDeps): Promise<ImportResult> {
 
         await deps.saveFiledKeys(deps.filedKeys);
       } catch (error) {
+        failedQuotes += chunk.length;
         errors.push(`${group.origin}: ${describe(error)}`);
       }
     }
@@ -111,5 +118,5 @@ export async function runImport(deps: ImportDeps): Promise<ImportResult> {
     lastError: errors.length > 0 ? errors.join("; ") : null,
   };
 
-  return { state, failed: errors.length > 0 };
+  return { state, failed: errors.length > 0, skipped, failedQuotes };
 }

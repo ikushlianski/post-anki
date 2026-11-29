@@ -25,7 +25,7 @@ All files live in `~/Library/Application Support/PostAnki/book-quotes/` and have
 | `yandex-token-command` | Yandex OAuth token (the `y0_` token from the implicit-flow authorize link) |
 | `litres-login-command` | LitRes login |
 | `litres-password-command` | LitRes password |
-| `postanki-token-command` | Post Anki token with only the `knowledge:write` scope (`pat_...`), created under Admin Settings, API tokens |
+| `postanki-token-command` | Post Anki token (`pat_...`) with the `knowledge:write` scope for filing quotes and the `import-runs:write` scope for run history, created under Admin Settings, API tokens |
 
 Example for one file:
 
@@ -74,6 +74,24 @@ scripts/book-quotes-agent/install.sh check
 ```
 
 Prints the last run time, the outcome per site, counts filed and already present, remaining unfiled, the last error, and whether the agent is loaded. The log is `~/Library/Logs/post-anki/book-quotes.log`, each line timestamped in UTC. A non-zero exit raises a macOS notification with a fixed message that holds no secret and no quote text.
+
+## Run history
+
+Every real run (not a dry run) builds one record and posts it to `POST /import-runs` of Post Anki: trigger (`daily` or `button`), start and end time, outcome (`success`, `partial`, `failed`), per-site result, counts filed, already present, skipped, failed and remaining, warnings and an error text. The record holds no quote text, book text or secret; every text is cleaned of secrets and cut to the server limits. The Post Anki token needs both `knowledge:write` and `import-runs:write`; without the second one the post is refused and the record stays queued.
+
+The post never changes the result of the import: a failed post is logged and ignored, and the exit code stays what the import itself returned.
+
+### Pending queue
+
+Each record is first saved as a file in `~/Library/Application Support/PostAnki/book-quotes/pending-runs/`, then every file is sent oldest first with a 15 second timeout per post. A file is removed after the server accepts it (a repeated `runId` is stored once). Files that could not be sent wait for the next run. The queue keeps at most 100 files; the oldest is dropped with a log line.
+
+### Trigger marker
+
+`run.sh` decides the trigger. If the file `trigger-button` exists in the support folder, it is moved away at once and the run counts as `button`; otherwise it counts as `daily`. The Mac app writes this file and then starts the installed job with `launchctl kickstart gui/$(id -u)/com.postanki.book-quotes`. `run.sh` passes `--trigger daily|button` to the importer.
+
+### Running marker
+
+While a run works, `run.sh` keeps `running.json` in the support folder with the trigger, the start time and the process id, and removes it when the run ends. A second `run.sh` that finds a live run logs a refusal and exits 0 without starting; a `running.json` left by a dead process is replaced. A button press during a running import is consumed and does nothing.
 
 ## Change the time
 
