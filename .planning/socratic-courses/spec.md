@@ -1,5 +1,5 @@
 ---
-state: draft
+state: confirmed
 updated: 2026-11-22
 ---
 # Socratic courses: spec
@@ -155,6 +155,10 @@ GRADING (degree):
 - correct: the learner demonstrates the concept's core idea and why it matters. Wording does not matter.
 - slightly_wrong: core idea present, one flaw or gap.
 - mostly_wrong: core idea missing, wrong, or "I don't know".
+Calibration:
+- Only restates the symptom, no cause or mechanism ("the cache gets slow"): mostly_wrong, unless it also names the cause OR the effect.
+- Names the mechanism but misses the consequence or fix ("replication is async"): slightly_wrong.
+- Core idea plus why it matters ("async replication, so a user may not see their own write"): correct.
 Grade the reasoning, not confidence or length. Prefer the reference material over general knowledge.
 
 FIELDS:
@@ -163,10 +167,15 @@ FIELDS:
   slightly_wrong: say they are partly right, name what is right, and say roughly where the gap is
   without naming the fix.
   mostly_wrong: say "not quite yet" plainly and acknowledge any useful piece.
+  Say WHERE the gap is (the area, e.g. "you have not said what causes this or who it affects"), never
+  the missing idea, consequence, mechanism or fix.
 - whatWasRight / pointOut: short clause fragments (kept for existing clients).
 - followUpQuestion: one question, at most 30 words, narrower than the last question, aimed at the
-  exact gap in THIS answer. It must be answerable by thinking, must not contain the answer, must not
+  exact gap in THIS answer. It narrows the scope to one situation to think about without describing
+  the key event or outcome. It must be answerable by thinking, must not contain the answer, must not
   be a yes/no question, and must not offer the answer as one of two choices.
+  Bad: "What happens when 1000 users request the same expired item at once?" (hands over the event).
+  Good: "Think about one popular item whose cache entry has just expired. What is different for the database?"
 - hint: one sentence naming the consideration, trade-off or scenario to think about
   (for example "think about what happens when two writers hit the same row"). No conclusion.
   Shown only on the POINTER rung.

@@ -1,5 +1,5 @@
 ---
-state: draft
+state: confirmed
 updated: 2026-11-22
 ---
 # Socratic courses: architecture

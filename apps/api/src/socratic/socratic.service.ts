@@ -3,27 +3,25 @@ import type {
   AnswerSocraticResult,
   CheckSessionIdleResult,
   CompleteSocraticSessionResult,
-  Gap,
-  SocraticAction,
-  SocraticEval,
+  SocraticDegree,
+  SocraticNextTopic,
+  SocraticRung,
   SocraticSession,
   SocraticSessionSummary,
   StartSocraticSessionInput,
 } from "@post-anki/shared";
-import { socraticEvalSchema } from "@post-anki/shared";
 import {
   countPriorWrong,
+  deriveMissRung,
   deriveSocraticAction,
+  deriveSocraticRung,
   gapMaturity,
   hasPriorPartial,
   inScopeGaps,
   isBlankAnswer,
-  nextGapToProbe,
   progressFromGaps,
 } from "@post-anki/core";
-import { RequestContext } from "@mastra/core/request-context";
-import { getMastra, AGENT_KEYS } from "../mastra/mastra.js";
-import { generateWithRetry } from "../mastra/generate-with-retry.js";
+import { evaluateSocratic } from "../mastra/socratic.agent.js";
 import { log } from "../shared/log.js";
 import { newId } from "../shared/id.js";
 import { recordActivityToday } from "../streak/streak.service.js";
@@ -37,15 +35,13 @@ import {
 import { getCurriculumContextForTopic } from "../curriculum/curriculum.repo.js";
 import { gatherProbeGrounding } from "../probe/probe-grounding.js";
 import { recordAnswerActivity } from "../liveness/answer-activity.js";
-import { buildProbeQuestionForGap, isSocraticGatedByCalibration } from "../probe/probe.service.js";
+import { isSocraticGatedByCalibration } from "../probe/probe.service.js";
 import {
   claimTurnAnswer,
-  completeSocraticSession,
   createSocraticSession,
   getActiveSocraticSessionRow,
   getSocraticSessionRow,
   getTurnRow,
-  insertTurn,
   listTurnRows,
   markCheckpointShown,
   pendingTurn,
@@ -55,6 +51,11 @@ import {
   type SocraticTurnRow,
 } from "./socratic.repo.js";
 import { rowToTurn } from "./socratic.map.js";
+import { composeTutorReply } from "./compose-tutor-reply.js";
+import { makeOpeningTurn, makeTurnForGap, openNextConcept } from "./open-turn.js";
+import { TutorUnavailableError } from "./tutor-unavailable.error.js";
+import { finalizeSession } from "./finalize-session.js";
+import { findNextTopic } from "./next-topic.js";
 import {
   buildSessionSummary,
   lastActivityAt,
@@ -72,6 +73,30 @@ export type SocraticError =
 // Soft checkpoint at 5+ exchanges (issue #27) — the literal number from the
 // issue itself, no per-depth scaling.
 const SOFT_CHECKPOINT_THRESHOLD = 5;
+const MAX_TRIES = 4;
+export const SESSION_TURN_CAP = 30;
+
+const DEGREES: readonly string[] = ["correct", "slightly_wrong", "mostly_wrong"];
+
+function sameConceptTries(
+  turns: SocraticTurnRow[],
+  current: SocraticTurnRow,
+): { answer: string; degree: SocraticDegree }[] {
+  const tries: { answer: string; degree: SocraticDegree }[] = [];
+
+  for (const t of turns) {
+    const same =
+      t.id !== current.id &&
+      t.gapId === current.gapId &&
+      t.conceptLabel === current.conceptLabel;
+
+    if (same && t.answer !== null && t.degree !== null && DEGREES.includes(t.degree)) {
+      tries.push({ answer: t.answer, degree: t.degree as SocraticDegree });
+    }
+  }
+
+  return tries.slice(-MAX_TRIES);
+}
 
 export async function startSocraticSession(
   input: StartSocraticSessionInput,
@@ -109,7 +134,7 @@ export async function startSocraticSession(
         return sessionDto(active, "active", created);
       }
 
-      await completeSocraticSession(active.id, now);
+      await finalizeSession(active.id, now, "topic_done");
 
       return sessionDto(active, "completed", null);
     }
@@ -117,7 +142,7 @@ export async function startSocraticSession(
     const active = await getActiveSocraticSessionRow(input.topicId);
 
     if (active) {
-      await completeSocraticSession(active.id, now);
+      await finalizeSession(active.id, now, "learner");
     }
   }
 
@@ -136,7 +161,7 @@ export async function startSocraticSession(
   const created = await openNextConcept(sessionId, topicRow, now);
 
   if (!created) {
-    await completeSocraticSession(sessionId, now);
+    await finalizeSession(sessionId, now, "topic_done");
 
     return sessionDto(sessionRow!, "completed", null);
   }
@@ -188,21 +213,34 @@ export async function answerSocraticSession(
 
   let evaluation: Awaited<ReturnType<typeof evaluateSocratic>>;
   let action: ReturnType<typeof deriveSocraticAction>;
+  let reply: ReturnType<typeof composeTutorReply>;
+  let rung: SocraticRung;
 
   try {
+    const priorTurns = await listTurnRows(session.id);
+    const earlierTries = sameConceptTries(priorTurns, turn);
+    const priorDegrees = earlierTries.map((t) => t.degree);
     const grounding = (
       await gatherProbeGrounding(session.curriculumId, topicRow.title, turn.conceptLabel)
     ).text;
 
-    evaluation = await evaluateSocratic(
-      topicRow.title,
-      turn.conceptLabel,
-      input.answer,
-      grounding,
-      session.curriculumId,
-    );
+    try {
+      evaluation = await evaluateSocratic(
+        topicRow.title,
+        turn.conceptLabel,
+        input.answer,
+        grounding,
+        session.curriculumId,
+        deriveMissRung(priorDegrees, depth),
+        earlierTries,
+      );
+    } catch (err) {
+      log.error({ err, conceptLabel: turn.conceptLabel }, "socratic_eval_failed");
 
-    const priorTurns = await listTurnRows(session.id);
+      throw new TutorUnavailableError(err);
+    }
+
+    rung = deriveSocraticRung({ degree: evaluation.degree, priorDegrees, depth }).rung;
 
     action = deriveSocraticAction({
       degree: evaluation.degree,
@@ -211,7 +249,12 @@ export async function answerSocraticSession(
       depth,
     });
 
-    await recordTurnAnswer(turn.id, input.answer, evaluation.degree, action, now);
+    reply = composeTutorReply({ evaluation, rung, conceptLabel: turn.conceptLabel });
+
+    await recordTurnAnswer(turn.id, input.answer, evaluation.degree, action, now, {
+      referenceAnswer: reply.referenceAnswer,
+      rung,
+    });
   } catch (err) {
     await releaseTurnAnswer(turn.id);
 
@@ -230,16 +273,15 @@ export async function answerSocraticSession(
 
   let next: SocraticTurnRow | null = null;
   let status: "active" | "completed" = "active";
+  let topicDone = false;
 
   if (covered) {
-    next = await openNextConcept(session.id, topicRow, now);
-
-    if (!next) {
-      await completeSocraticSession(session.id, now);
-      status = "completed";
-    }
+    topicDone = turn.gapId === null;
+    next = topicDone ? null : await openNextConcept(session.id, topicRow, now);
   } else if (gap) {
-    next = await makeTurnForGap(session.id, topicRow, gap, now);
+    next = await makeTurnForGap(session.id, topicRow, gap, now, reply.nextPrompt);
+  } else {
+    next = await makeOpeningTurn(session.id, topicRow, now, reply.nextPrompt);
   }
 
   const after = await listGapsForTopic(session.topicId);
@@ -256,6 +298,22 @@ export async function answerSocraticSession(
   // checkpoint into.
   const turnsAfterAnswer = await listTurnRows(session.id);
   const answeredCount = turnsAfterAnswer.filter((t) => t.answeredAt).length;
+  const capReached = !topicDone && answeredCount >= SESSION_TURN_CAP;
+  let endSummary: SocraticSessionSummary | null = null;
+  let nextTopic: SocraticNextTopic | null | undefined;
+
+  if (topicDone || capReached) {
+    const fin = await finalizeSession(
+      session.id,
+      now,
+      topicDone ? "topic_done" : "turn_cap",
+    );
+
+    status = "completed";
+    endSummary = "error" in fin ? null : fin.summary;
+    nextTopic = topicDone ? await findNextTopic(topicRow) : undefined;
+  }
+
   const checkpointReached =
     status === "active" &&
     session.checkpointShownAt === null &&
@@ -271,67 +329,19 @@ export async function answerSocraticSession(
   return {
     action,
     degree: evaluation.degree,
-    feedback: feedbackFor(action, evaluation),
+    feedback: reply.feedback,
     conceptLabel: turn.conceptLabel,
     covered,
-    next: next ? rowToTurn(next) : null,
+    next: next && !capReached ? rowToTurn(next) : null,
     status,
     conceptsCovered: inScope.filter((g) => g.state === "covered").length,
     conceptsTotal: inScope.length,
     topicMaturity: gapMaturity(after, depth),
     checkpointReached,
-    checkpointSummary,
+    checkpointSummary: checkpointSummary ?? endSummary,
+    rung,
+    ...(nextTopic === undefined ? {} : { nextTopic }),
   };
-}
-
-// Shared finalize step for both hard-end triggers (issue #27, spec.md
-// Decision 3 & 5) — `/done` (completeSessionNow) and the inactivity sweep
-// (checkSessionIdle) both funnel through this one function, so there is
-// exactly one place that decides what a hard-end summary looks like and
-// exactly one place that performs the active -> completed transition.
-// `completed: false` means this call lost the race (or the session was
-// already completed) — the caller sends nothing in that case.
-interface FinalizeResult {
-  completed: boolean;
-  summary: SocraticSessionSummary | null;
-}
-
-async function finalizeSession(
-  sessionId: string,
-  now: string,
-): Promise<FinalizeResult | { error: SocraticError }> {
-  const session = await getSocraticSessionRow(sessionId);
-
-  if (!session) {
-    return { error: "not_found" };
-  }
-
-  const turns = await listTurnRows(session.id);
-  const updated = await completeSocraticSession(session.id, now);
-
-  if (!updated) {
-    return { completed: false, summary: null };
-  }
-
-  // #27's own minimum-exchange rule: a session that never had an answered
-  // turn (e.g. /done or the sweep fires before the first answer) still gets
-  // marked completed above, but produces no summary message.
-  const answered = turns.filter((t) => t.answeredAt);
-
-  if (answered.length === 0) {
-    return { completed: true, summary: null };
-  }
-
-  const topicRow = await getTopicRow(session.topicId);
-
-  if (!topicRow) {
-    return { completed: true, summary: null };
-  }
-
-  const gaps = await listGapsForTopic(session.topicId);
-  const summary = buildSessionSummary(turns, topicRow, gaps);
-
-  return { completed: true, summary };
 }
 
 export async function checkSessionIdle(
@@ -357,7 +367,7 @@ export async function checkSessionIdle(
     return { idle: false };
   }
 
-  const result = await finalizeSession(sessionId, now);
+  const result = await finalizeSession(sessionId, now, "idle");
 
   if ("error" in result) {
     return result;
@@ -374,7 +384,7 @@ export async function completeSessionNow(
   sessionId: string,
   now: string,
 ): Promise<CompleteSocraticSessionResult | { error: SocraticError }> {
-  const result = await finalizeSession(sessionId, now);
+  const result = await finalizeSession(sessionId, now, "learner");
 
   if ("error" in result) {
     return result;
@@ -429,86 +439,6 @@ async function sessionDto(
   };
 }
 
-async function openNextConcept(
-  sessionId: string,
-  topicRow: TopicRow,
-  now: string,
-): Promise<SocraticTurnRow | null> {
-  const gaps = await listGapsForTopic(topicRow.id);
-  const gap = nextGapToProbe(gaps, rowDepth(topicRow));
-
-  if (!gap) {
-    return makeOpeningTurn(sessionId, topicRow, now);
-  }
-
-  return makeTurnForGap(sessionId, topicRow, gap, now);
-}
-
-async function makeTurnForGap(
-  sessionId: string,
-  topicRow: TopicRow,
-  gap: Gap,
-  now: string,
-): Promise<SocraticTurnRow> {
-  // LRU archetype rotation (issue #36) — always passes sessionId, so a
-  // retry on this same (session, gap) pair later finds it via
-  // getMostRecentTurnArchetype and reuses the framing instead of rotating
-  // mid-conversation. This is the one caller that always passes it; push
-  // and startProbe never do (see buildProbeQuestionForGap's own comment).
-  const question = await buildProbeQuestionForGap(topicRow.id, gap, "socratic", now, sessionId);
-  const prompt =
-    question?.prompt ??
-    `In your own words, explain ${gap.label} — and the tradeoffs you'd weigh.`;
-
-  const order = (await listTurnRows(sessionId)).length + 1;
-  const turn: SocraticTurnRow = {
-    id: newId("sturn"),
-    sessionId,
-    gapId: gap.id,
-    conceptLabel: gap.label,
-    order,
-    prompt,
-    answer: null,
-    degree: null,
-    action: null,
-    createdAt: new Date(now),
-    answeredAt: null,
-    archetype: question?.archetype ?? null,
-  };
-
-  await insertTurn(turn);
-
-  return turn;
-}
-
-async function makeOpeningTurn(
-  sessionId: string,
-  topicRow: TopicRow,
-  now: string,
-): Promise<SocraticTurnRow> {
-  const prompt = `In your own words, walk me through ${topicRow.title} — and where you'd choose differently and why.`;
-
-  const order = (await listTurnRows(sessionId)).length + 1;
-  const turn: SocraticTurnRow = {
-    id: newId("sturn"),
-    sessionId,
-    gapId: null,
-    conceptLabel: topicRow.title,
-    order,
-    prompt,
-    answer: null,
-    degree: null,
-    action: null,
-    createdAt: new Date(now),
-    answeredAt: null,
-    archetype: null,
-  };
-
-  await insertTurn(turn);
-
-  return turn;
-}
-
 async function refreshTopicProgress(
   topicRow: TopicRow,
   now: string,
@@ -522,83 +452,4 @@ async function refreshTopicProgress(
   const learningStatus = remaining.length === 0 ? "reviewing" : "probing";
 
   await writeTopicProgress(topicRow.id, progress, learningStatus);
-}
-
-function cleanFragment(fragment: string): string {
-  return fragment
-    .trim()
-    .replace(/^(but|however|although)\b[,:]?\s*/i, "")
-    .replace(/[.!]+$/, "");
-}
-
-function feedbackFor(action: SocraticAction, evaluation: SocraticEval): string {
-  if (action === "advance") {
-    return "Right — that holds up.";
-  }
-
-  if (action === "point_out") {
-    const right = cleanFragment(evaluation.whatWasRight);
-    const flaw = cleanFragment(evaluation.pointOut);
-
-    return `Yes, that's partially correct — ${right}, but ${flaw}.`;
-  }
-
-  if (action === "explain_hint") {
-    return evaluation.explanation;
-  }
-
-  if (action === "move_on") {
-    return "Let's move on for now — we'll come back to this one later.";
-  }
-
-  return `Here's the answer: ${evaluation.correctAnswer}`;
-}
-
-async function evaluateSocratic(
-  topicTitle: string,
-  conceptLabel: string,
-  answer: string,
-  grounding: string,
-  curriculumId?: string,
-): Promise<SocraticEval> {
-  const prompt = [
-    `Topic: ${topicTitle}`,
-    `Concept being taught: ${conceptLabel}`,
-    grounding
-      ? `Ground truth (prefer over general knowledge):\n${grounding}`
-      : "",
-    `Learner's answer: ${answer}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  try {
-    const agent = getMastra().getAgent(AGENT_KEYS.socraticEval);
-    const result = await generateWithRetry(
-      "socratic_eval",
-      curriculumId ?? null,
-      AGENT_KEYS.socraticEval,
-      () =>
-        agent.generate(prompt, {
-          structuredOutput: { schema: socraticEvalSchema },
-          requestContext: curriculumId
-            ? new RequestContext([["curriculumId", curriculumId]])
-            : undefined,
-        }),
-    );
-
-    if (result.object) {
-      return result.object;
-    }
-  } catch (err) {
-    log.error({ err, conceptLabel }, "socratic_eval_failed");
-  }
-
-  return {
-    degree: "mostly_wrong",
-    whatWasRight: "",
-    pointOut: "Let's tighten that up.",
-    explanation: `Reconsider ${conceptLabel} and what actually drives the tradeoff.`,
-    correctAnswer: `The key idea behind ${conceptLabel} is worth revisiting in the source material.`,
-  };
 }

@@ -16,7 +16,7 @@ export interface SocraticTurnInput {
   depth: DepthLevel;
 }
 
-const FOLLOW_UP_CAP: Record<DepthLevel, number> = {
+export const FOLLOW_UP_CAP: Record<DepthLevel, number> = {
   awareness: 2,
   working: 2,
   deep: 3,

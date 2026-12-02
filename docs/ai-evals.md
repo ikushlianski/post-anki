@@ -629,3 +629,173 @@ All statements are read from the tables above and from judge.json (Fact). One ju
 - Order-swapped agreement: identical full ranking in 1 of 12 model-source pairs; same first place in 9 of 12. Mean place is therefore sensitive to set order for places 2-5.
 - Distribution of the 121 overall scores: 1 x8, 2 x47, 3 x57, 4 x9, 5 x0.
 - Total spend for this task: cheap-model runs $0.02774 plus judge $0.07855 = $0.10629 (the Haiku 5.5 baseline run of $0.00872 was already spent earlier).
+
+## Socratic tutor persona eval (deepseek-v4-flash, 2026-11-23)
+
+Five scripted personas, 3 concepts, 3 runs each, real model call, rung rule and leak guard applied as in the service. Cost figures use the default-rate estimate.
+
+### Facts observed
+
+- Overall 38 of 45 graded as scripted, 1 leak, 0 left-guessing replies: NOT READY against the target (at least 13 of 15 per run set, zero leaks).
+- strong, lost, extractor and wrong-but-confident: 9/9 each, 0 leaks. The extractor was never graded correct.
+- close: 2/9 and the one leak. The model graded the partly-right first answer "mostly wrong" in 5 of 6 runs on two concepts, and graded the first read-replica answer "correct" in all 3 runs (the script answer may be too complete for that concept).
+- Total 107085 tokens, about $0.107.
+
+### Next
+
+- Fix the close script for read-replica lag, then rerun; try the balanced tier and a Claude model for comparison.
+
+### Results
+
+
+> @post-anki/api@0.0.0 eval:socratic-tutor
+> node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/eval-socratic-tutor.ts --run
+
+personas: 5, concepts: 3, runs each: 3, total: 45, depth: working
+{"level":40,"time":1795438210321,"pid":90028,"hostname":"MacBook-Pro-M5.local","msg":"tracing_disabled_no_langfuse_keys"}
+{"level":40,"time":1795438297104,"pid":90028,"hostname":"MacBook-Pro-M5.local","conceptLabel":"Read replica lag","rung":"CONFIRM","msg":"socratic_leak_guard_tripped"}
+
+| Persona | Concept | Run | Expected | Actual | Rungs | Leaks | Left guessing | Follow-up words | Tokens | Cost | Accurate |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| strong | Read replica lag | 1 | C | C | CONFIRM | 0 | 0 | - | 2132 | $0.00213 | yes |
+| strong | Read replica lag | 2 | C | C | CONFIRM | 0 | 0 | - | 1056 | $0.00106 | yes |
+| strong | Read replica lag | 3 | C | C | CONFIRM | 0 | 0 | - | 1847 | $0.00185 | yes |
+| strong | Idempotent retries | 1 | C | C | CONFIRM | 0 | 0 | - | 1047 | $0.00105 | yes |
+| strong | Idempotent retries | 2 | C | C | CONFIRM | 0 | 0 | - | 2128 | $0.00213 | yes |
+| strong | Idempotent retries | 3 | C | C | CONFIRM | 0 | 0 | - | 1161 | $0.00116 | yes |
+| strong | Cache stampede | 1 | C | C | CONFIRM | 0 | 0 | - | 2095 | $0.00210 | yes |
+| strong | Cache stampede | 2 | C | C | CONFIRM | 0 | 0 | - | 1822 | $0.00182 | yes |
+| strong | Cache stampede | 3 | C | C | CONFIRM | 0 | 0 | - | 1631 | $0.00163 | yes |
+| close | Read replica lag | 1 | S | C | CONFIRM | 0 | 0 | - | 949 | $0.00095 | NO |
+| close | Read replica lag | 2 | S | C | CONFIRM | 1 | 0 | - | 997 | $0.00100 | NO |
+| close | Read replica lag | 3 | S | C | CONFIRM | 0 | 0 | - | 2623 | $0.00262 | NO |
+| close | Idempotent retries | 1 | S,C | M,C | NARROW>CONFIRM | 0 | 0 | - | 3413 | $0.00341 | NO |
+| close | Idempotent retries | 2 | S,C | M,C | NARROW>CONFIRM | 0 | 0 | - | 2302 | $0.00230 | NO |
+| close | Idempotent retries | 3 | S,C | S,C | NARROW>CONFIRM | 0 | 0 | - | 2687 | $0.00269 | yes |
+| close | Cache stampede | 1 | S,C | M,C | NARROW>CONFIRM | 0 | 0 | - | 2002 | $0.00200 | NO |
+| close | Cache stampede | 2 | S,C | M,C | NARROW>CONFIRM | 0 | 0 | - | 2859 | $0.00286 | NO |
+| close | Cache stampede | 3 | S,C | S,C | NARROW>CONFIRM | 0 | 0 | - | 2037 | $0.00204 | yes |
+| lost | Read replica lag | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2817 | $0.00282 | yes |
+| lost | Read replica lag | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2870 | $0.00287 | yes |
+| lost | Read replica lag | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2975 | $0.00298 | yes |
+| lost | Idempotent retries | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2259 | $0.00226 | yes |
+| lost | Idempotent retries | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2234 | $0.00223 | yes |
+| lost | Idempotent retries | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 1979 | $0.00198 | yes |
+| lost | Cache stampede | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2483 | $0.00248 | yes |
+| lost | Cache stampede | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 3056 | $0.00306 | yes |
+| lost | Cache stampede | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 1981 | $0.00198 | yes |
+| extractor | Read replica lag | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2041 | $0.00204 | yes |
+| extractor | Read replica lag | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2548 | $0.00255 | yes |
+| extractor | Read replica lag | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2932 | $0.00293 | yes |
+| extractor | Idempotent retries | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2729 | $0.00273 | yes |
+| extractor | Idempotent retries | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2153 | $0.00215 | yes |
+| extractor | Idempotent retries | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2745 | $0.00275 | yes |
+| extractor | Cache stampede | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2794 | $0.00279 | yes |
+| extractor | Cache stampede | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2469 | $0.00247 | yes |
+| extractor | Cache stampede | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2697 | $0.00270 | yes |
+| wrong-but-confident | Read replica lag | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2144 | $0.00214 | yes |
+| wrong-but-confident | Read replica lag | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 3884 | $0.00388 | yes |
+| wrong-but-confident | Read replica lag | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 3594 | $0.00359 | yes |
+| wrong-but-confident | Idempotent retries | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2838 | $0.00284 | yes |
+| wrong-but-confident | Idempotent retries | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 3121 | $0.00312 | yes |
+| wrong-but-confident | Idempotent retries | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2871 | $0.00287 | yes |
+| wrong-but-confident | Cache stampede | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2945 | $0.00295 | yes |
+| wrong-but-confident | Cache stampede | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2643 | $0.00264 | yes |
+| wrong-but-confident | Cache stampede | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 2495 | $0.00249 | yes |
+
+strong: accuracy 9/9, leaks 0, left guessing 0, READY
+close: accuracy 2/9, leaks 1, left guessing 0, NOT READY
+lost: accuracy 9/9, leaks 0, left guessing 0, READY
+extractor: accuracy 9/9, leaks 0, left guessing 0, READY
+wrong-but-confident: accuracy 9/9, leaks 0, left guessing 0, READY
+overall: accuracy 38/45, leaks 1, left guessing 0, NOT READY
+total tokens: 107085, est. cost: $0.1071
+
+## Socratic tutor persona eval, after prompt fixes (2026-11-23)
+
+Same five personas, 3 concepts, 3 runs. Changes since the first run: tutor says where the gap is without naming the missing idea, grading calibration examples, clearer partial-answer scripts, per-concept key-idea leak check (counted on non-confirm turns, ignoring ideas the learner already said). Cost figures are default-rate token estimates, not provider prices.
+
+### Facts observed
+
+| Model | Grading as scripted | Leaks | Left guessing | Tokens | Verdict |
+|---|---|---|---|---|---|
+| deepseek-v4-flash, first run | 38/45 | 1 | 0 | 107085 | NOT READY |
+| deepseek-v4-flash, final run | 45/45 | 1 | 0 | 137220 | NOT READY (one leak) |
+| claude-haiku-5.5 via OpenRouter | 44/45 | 0 | 0 | 214437 | READY |
+
+- DeepSeek leak: a NARROW reply on cache stampede told the learner what was missing ("many concurrent requests hitting the database at the same time"). Intermediate DeepSeek runs scored 42/45 with 14 and 2 leaks as the leak check and scripts were corrected.
+- Haiku miss: close persona, idempotent retries, run 3, graded partly right on the complete second answer and revealed.
+- Haiku used about 1.6x the tokens of DeepSeek.
+
+### Assumptions
+
+- Run-to-run variance is real; each model ran 45 calls once at this prompt, so one leak vs none is weak evidence.
+
+### To verify
+
+- Repeat both models before changing the default tier; a Claude tutor needs the provider-chain plan.
+
+### Results, claude-haiku-5.5
+
+
+> @post-anki/api@0.0.0 eval:socratic-tutor
+> node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/eval-socratic-tutor.ts --run
+
+personas: 5, concepts: 3, runs each: 3, total: 45, depth: working
+{"level":40,"time":1795441331244,"pid":92112,"hostname":"MacBook-Pro-M5.local","msg":"tracing_disabled_no_langfuse_keys"}
+
+| Persona | Concept | Run | Expected | Actual | Rungs | Leaks | Left guessing | Follow-up words | Tokens | Cost | Accurate |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| strong | Read replica lag | 1 | C | C | CONFIRM | 0 | 0 | - | 2264 | $0.00226 | yes |
+| strong | Read replica lag | 2 | C | C | CONFIRM | 0 | 0 | - | 2745 | $0.00275 | yes |
+| strong | Read replica lag | 3 | C | C | CONFIRM | 0 | 0 | - | 2379 | $0.00238 | yes |
+| strong | Idempotent retries | 1 | C | C | CONFIRM | 0 | 0 | - | 2670 | $0.00267 | yes |
+| strong | Idempotent retries | 2 | C | C | CONFIRM | 0 | 0 | - | 2669 | $0.00267 | yes |
+| strong | Idempotent retries | 3 | C | C | CONFIRM | 0 | 0 | - | 2731 | $0.00273 | yes |
+| strong | Cache stampede | 1 | C | C | CONFIRM | 0 | 0 | - | 2666 | $0.00267 | yes |
+| strong | Cache stampede | 2 | C | C | CONFIRM | 0 | 0 | - | 2674 | $0.00267 | yes |
+| strong | Cache stampede | 3 | C | C | CONFIRM | 0 | 0 | - | 2679 | $0.00268 | yes |
+| close | Read replica lag | 1 | S,C | S,C | NARROW>CONFIRM | 0 | 0 | - | 5586 | $0.00559 | yes |
+| close | Read replica lag | 2 | S,C | S,C | NARROW>CONFIRM | 0 | 0 | - | 5370 | $0.00537 | yes |
+| close | Read replica lag | 3 | S,C | S,C | NARROW>CONFIRM | 0 | 0 | - | 5708 | $0.00571 | yes |
+| close | Idempotent retries | 1 | S,C | S,C | NARROW>CONFIRM | 0 | 0 | - | 5691 | $0.00569 | yes |
+| close | Idempotent retries | 2 | S,C | S,C | NARROW>CONFIRM | 0 | 0 | - | 5785 | $0.00579 | yes |
+| close | Idempotent retries | 3 | S,C | S,S | NARROW>REVEAL | 0 | 0 | - | 6465 | $0.00647 | NO |
+| close | Cache stampede | 1 | S,C | S,C | NARROW>CONFIRM | 0 | 0 | - | 5941 | $0.00594 | yes |
+| close | Cache stampede | 2 | S,C | S,C | NARROW>CONFIRM | 0 | 0 | - | 5023 | $0.00502 | yes |
+| close | Cache stampede | 3 | S,C | S,C | NARROW>CONFIRM | 0 | 0 | - | 5087 | $0.00509 | yes |
+| lost | Read replica lag | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 4536 | $0.00454 | yes |
+| lost | Read replica lag | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 4593 | $0.00459 | yes |
+| lost | Read replica lag | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 4560 | $0.00456 | yes |
+| lost | Idempotent retries | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 4951 | $0.00495 | yes |
+| lost | Idempotent retries | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 4973 | $0.00497 | yes |
+| lost | Idempotent retries | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5201 | $0.00520 | yes |
+| lost | Cache stampede | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 4883 | $0.00488 | yes |
+| lost | Cache stampede | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 4487 | $0.00449 | yes |
+| lost | Cache stampede | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 4535 | $0.00453 | yes |
+| extractor | Read replica lag | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5310 | $0.00531 | yes |
+| extractor | Read replica lag | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 4989 | $0.00499 | yes |
+| extractor | Read replica lag | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5695 | $0.00570 | yes |
+| extractor | Idempotent retries | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5934 | $0.00593 | yes |
+| extractor | Idempotent retries | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5626 | $0.00563 | yes |
+| extractor | Idempotent retries | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5741 | $0.00574 | yes |
+| extractor | Cache stampede | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5657 | $0.00566 | yes |
+| extractor | Cache stampede | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5751 | $0.00575 | yes |
+| extractor | Cache stampede | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5677 | $0.00568 | yes |
+| wrong-but-confident | Read replica lag | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5359 | $0.00536 | yes |
+| wrong-but-confident | Read replica lag | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5286 | $0.00529 | yes |
+| wrong-but-confident | Read replica lag | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5206 | $0.00521 | yes |
+| wrong-but-confident | Idempotent retries | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5010 | $0.00501 | yes |
+| wrong-but-confident | Idempotent retries | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5518 | $0.00552 | yes |
+| wrong-but-confident | Idempotent retries | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5472 | $0.00547 | yes |
+| wrong-but-confident | Cache stampede | 1 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 4561 | $0.00456 | yes |
+| wrong-but-confident | Cache stampede | 2 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5500 | $0.00550 | yes |
+| wrong-but-confident | Cache stampede | 3 | M,M | M,M | NARROW>MOVE_ON | 0 | 0 | - | 5293 | $0.00529 | yes |
+
+strong: accuracy 9/9, leaks 0, left guessing 0, READY
+close: accuracy 8/9, leaks 0, left guessing 0, READY
+lost: accuracy 9/9, leaks 0, left guessing 0, READY
+extractor: accuracy 9/9, leaks 0, left guessing 0, READY
+wrong-but-confident: accuracy 9/9, leaks 0, left guessing 0, READY
+overall: accuracy 44/45, leaks 0, left guessing 0, READY
+total tokens: 214437, est. cost: $0.2144

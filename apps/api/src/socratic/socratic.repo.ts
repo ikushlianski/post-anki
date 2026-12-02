@@ -1,11 +1,12 @@
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
-import type { Archetype, SocraticAction, SocraticDegree } from "@post-anki/shared";
+import type { Archetype, SocraticAction, SocraticDegree, SocraticRung } from "@post-anki/shared";
 import { getDb } from "../db/client.js";
 import { socraticSessions, socraticTurns } from "../db/schema.js";
 
 export type SocraticSessionRow = typeof socraticSessions.$inferSelect;
 export type SocraticTurnRow = typeof socraticTurns.$inferSelect;
 export type SocraticTurnInsert = typeof socraticTurns.$inferInsert;
+export type SocraticEndReason = "learner" | "idle" | "topic_done" | "turn_cap";
 
 export async function getActiveSocraticSessionRow(
   topicId: string,
@@ -110,10 +111,17 @@ export async function recordTurnAnswer(
   degree: SocraticDegree,
   action: SocraticAction,
   now: string,
+  tutor: { referenceAnswer: string; rung: SocraticRung } | null = null,
 ): Promise<void> {
   await getDb()
     .update(socraticTurns)
-    .set({ answer, degree, action, answeredAt: new Date(now) })
+    .set({
+      answer,
+      degree,
+      action,
+      answeredAt: new Date(now),
+      ...(tutor ? { referenceAnswer: tutor.referenceAnswer, rung: tutor.rung } : {}),
+    })
     .where(eq(socraticTurns.id, turnId));
 }
 
@@ -126,14 +134,22 @@ export async function recordTurnAnswer(
 export async function completeSocraticSession(
   id: string,
   now: string,
+  endReason: SocraticEndReason | null = null,
 ): Promise<SocraticSessionRow | null> {
   const rows = await getDb()
     .update(socraticSessions)
-    .set({ status: "completed", completedAt: new Date(now) })
+    .set({ status: "completed", completedAt: new Date(now), endReason })
     .where(and(eq(socraticSessions.id, id), eq(socraticSessions.status, "active")))
     .returning();
 
   return rows[0] ?? null;
+}
+
+export async function setReviewFiledCount(id: string, count: number): Promise<void> {
+  await getDb()
+    .update(socraticSessions)
+    .set({ reviewFiledCount: count })
+    .where(eq(socraticSessions.id, id));
 }
 
 // Soft checkpoint (issue #27) — stamps at most once per session regardless

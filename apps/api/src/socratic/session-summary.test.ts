@@ -50,6 +50,8 @@ function makeTurn(over: Partial<SocraticTurnRow> = {}): SocraticTurnRow {
     createdAt: new Date("2026-08-14T10:00:00.000Z"),
     answeredAt: null,
     archetype: null,
+    referenceAnswer: null,
+    rung: null,
     ...over,
   };
 }

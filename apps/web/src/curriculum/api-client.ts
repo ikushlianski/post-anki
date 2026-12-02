@@ -1,4 +1,5 @@
 import type * as be from '@post-anki/shared'
+import { socraticTutorUnavailableCode } from '@post-anki/shared'
 import { pendingReviewListWithTotalResponse, takeRecentChatMessages } from '@post-anki/shared'
 import type {
   AttemptResult,
@@ -1763,14 +1764,41 @@ export async function answerSocraticSession(input: {
   sessionId: string
   turnId: string
   answer: string
-}): Promise<be.AnswerSocraticResult | null> {
+}): Promise<AnswerSocraticOutcome> {
   try {
-    return await request<be.AnswerSocraticResult>(
+    const result = await request<be.AnswerSocraticResult>(
       `/socratic-sessions/${input.sessionId}/answer`,
       {
         method: 'POST',
         body: { turnId: input.turnId, answer: input.answer },
       },
+    )
+
+    return { ok: true, result }
+  } catch (err) {
+    if (
+      err instanceof ApiError &&
+      err.status === 503 &&
+      err.code === socraticTutorUnavailableCode
+    ) {
+      return { ok: false, code: 'tutor_unavailable' }
+    }
+
+    return { ok: false, code: 'unknown' }
+  }
+}
+
+export type AnswerSocraticOutcome =
+  | { ok: true; result: be.AnswerSocraticResult }
+  | { ok: false; code: 'tutor_unavailable' | 'unknown' }
+
+export async function completeSocraticSession(input: {
+  sessionId: string
+}): Promise<be.CompleteSocraticSessionResult | null> {
+  try {
+    return await request<be.CompleteSocraticSessionResult>(
+      `/socratic-sessions/${input.sessionId}/complete`,
+      { method: 'POST' },
     )
   } catch {
     return null

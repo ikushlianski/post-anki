@@ -1,5 +1,9 @@
 import type http from "node:http";
-import { answerSocraticInput, startSocraticSessionInput } from "@post-anki/shared";
+import {
+  answerSocraticInput,
+  socraticTutorUnavailableCode,
+  startSocraticSessionInput,
+} from "@post-anki/shared";
 import { readJsonBody, sendError, sendJson } from "../shared/http.js";
 import {
   answerSocraticSession,
@@ -8,6 +12,7 @@ import {
   startSocraticSession,
   type SocraticError,
 } from "./socratic.service.js";
+import { TutorUnavailableError } from "./tutor-unavailable.error.js";
 
 const STATUS: Record<SocraticError, number> = {
   not_found: 404,
@@ -54,10 +59,25 @@ export async function handleAnswerSocratic(
     return;
   }
 
-  const result = await answerSocraticSession(
-    { ...body.data, sessionId },
-    new Date().toISOString(),
-  );
+  let result: Awaited<ReturnType<typeof answerSocraticSession>>;
+
+  try {
+    result = await answerSocraticSession(
+      { ...body.data, sessionId },
+      new Date().toISOString(),
+    );
+  } catch (err) {
+    if (err instanceof TutorUnavailableError) {
+      sendJson(res, 503, {
+        error: socraticTutorUnavailableCode,
+        code: socraticTutorUnavailableCode,
+      });
+
+      return;
+    }
+
+    throw err;
+  }
 
   if ("error" in result) {
     sendError(res, STATUS[result.error], result.error);

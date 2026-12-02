@@ -327,6 +327,8 @@ jobs:
             --port 8030 \
             --set-env-vars "DATABASE_URL=${{ secrets.PROD_DATABASE_URL }}" \
             --set-env-vars "OPENROUTER_API_KEY=${{ secrets.PROD_OPENROUTER_API_KEY }}" \
+            --set-env-vars "ANTHROPIC_API_KEY_ILYA=${{ secrets.PROD_ANTHROPIC_API_KEY_ILYA }}" \
+            --set-env-vars "ANTHROPIC_API_KEY_MARY=${{ secrets.PROD_ANTHROPIC_API_KEY_MARY }}" \
             --set-env-vars "CURRICULUM_MODEL=${{ vars.PROD_OPENROUTER_MODEL || 'openrouter/google/gemini-2.5-flash' }}" \
             --set-env-vars "API_SHARED_SECRET=${{ secrets.PROD_API_SHARED_SECRET }}" \
             --set-env-vars "RESEND_API_KEY=${{ secrets.PROD_RESEND_API_KEY }}" \

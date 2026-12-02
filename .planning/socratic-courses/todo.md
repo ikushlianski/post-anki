@@ -1,39 +1,39 @@
 # Socratic courses: todo
 
 ## Shared types
-- [ ] S1: Add verdictLine, hint and followUpQuestion to the Socratic eval schema
-- [ ] S2: Add optional rung, nextTopic, missedConcepts and reviewFiledCount to Socratic result and summary schemas
+- [x] S1: Add verdictLine, hint and followUpQuestion to the Socratic eval schema
+- [x] S2: Add optional rung, nextTopic, missedConcepts and reviewFiledCount to Socratic result and summary schemas
 
 ## Core rules
-- [ ] C1: Add pure rung rule from grade, prior tries and depth (ladder in spec.md)
-- [ ] C2: Add pure leak guard that blanks hints overlapping the reference answer (spec.md rule)
-- [ ] C3: Add pure next-topic picker: next included topic in course order with open concepts
+- [x] C1: Add pure rung rule from grade, prior tries and depth (ladder in spec.md)
+- [x] C2: Add pure leak guard that blanks hints overlapping the reference answer (spec.md rule)
+- [x] C3: Add pure next-topic picker: next included topic in course order with open concepts
 
 ## API
-- [ ] A1: Generate and run migration adding turn reference_answer and rung, session review_filed_count and end_reason
-- [ ] A2: Replace Socratic tutor agent instructions with the spec.md prompt draft (needs S1)
-- [ ] A3: Build tutor input with data blocks, tag stripping, 4,000-char clip and last 4 same-concept tries
-- [ ] A4: Answer path uses rung rule, follow-up question on misses, leak guard, stores reference answer and rung
-- [ ] A5: Return tutor_unavailable 503 and release the turn when the model fails, never a fake grade
-- [ ] A6: End a session at 30 answered turns with the normal summary and end_reason turn_cap
-- [ ] A7: At session finalize, file revealed and skipped concepts as keyed review notes; add count to summary
-- [ ] A8: Return nextTopic in the answer result when a topic completes, using the next-topic picker
-- [ ] A9: Confirm the Telegram bot Socratic flow still handles replies with the new optional fields
+- [x] A1: Generate and run migration adding turn reference_answer and rung, session review_filed_count and end_reason
+- [x] A2: Replace Socratic tutor agent instructions with the spec.md prompt draft (needs S1)
+- [x] A3: Build tutor input with data blocks, tag stripping, 4,000-char clip and last 4 same-concept tries
+- [x] A4: Answer path uses rung rule, follow-up question on misses, leak guard, stores reference answer and rung
+- [x] A5: Return tutor_unavailable 503 and release the turn when the model fails, never a fake grade
+- [x] A6: End a session at 30 answered turns with the normal summary and end_reason turn_cap
+- [x] A7: At session finalize, file revealed and skipped concepts as keyed review notes; add count to summary
+- [x] A8: Return nextTopic in the answer result when a topic completes, using the next-topic picker
+- [x] A9: Confirm the Telegram bot Socratic flow still handles replies with the new optional fields
 
 ## Web
-- [ ] W1: Show an on-track badge from degree on each tutor reply in the web Socratic chat
-- [ ] W2: Add a Finish button and session summary with missed concepts and sent-for-review count
-- [ ] W3: Show a next-topic link on completion and a tutor-unavailable message on 503
+- [x] W1: Show an on-track badge from degree on each tutor reply in the web Socratic chat
+- [x] W2: Add a Finish button and session summary with missed concepts and sent-for-review count
+- [x] W3: Show a next-topic link on completion and a tutor-unavailable message on 503
 
 ## iOS and Mac
-- [ ] I1: Add rung, nextTopic, missedConcepts and reviewFiledCount to the PostAnkiAPI Socratic models
-- [ ] I2: Show an on-track badge per tutor reply in SocraticScreen on iPhone and Mac
-- [ ] I3: Show sent-for-review count in the summary and a next-topic button on completion
-- [ ] I4: Show tutor-unavailable message and restore the typed answer on a 503
+- [x] I1: Add rung, nextTopic, missedConcepts and reviewFiledCount to the PostAnkiAPI Socratic models
+- [x] I2: Show an on-track badge per tutor reply in SocraticScreen on iPhone and Mac
+- [x] I3: Show sent-for-review count in the summary and a next-topic button on completion
+- [x] I4: Show tutor-unavailable message and restore the typed answer on a 503
 
 ## Evaluation
-- [ ] E1: Add a Socratic tutor eval script with five scripted personas over three high-load concepts
-- [ ] E2: Run each persona three times and log results and cost in docs/ai-evals.md
+- [x] E1: Add a Socratic tutor eval script with five scripted personas over three high-load concepts
+- [x] E2: Run each persona three times and log results and cost in docs/ai-evals.md
 
 ## Notes
 - Parallel wave 1: S1, S2, C1, C2, C3, A1 (no shared files).

@@ -813,6 +813,8 @@ export const socraticSessions = pgTable("socratic_sessions", {
   // checkpoint never re-fires later in the same session's lifetime. Null
   // until the checkpoint has been shown.
   checkpointShownAt: timestamp("checkpoint_shown_at", { withTimezone: true }),
+  reviewFiledCount: integer("review_filed_count"),
+  endReason: text("end_reason"),
 });
 
 export const socraticTurns = pgTable("socratic_turns", {
@@ -833,6 +835,8 @@ export const socraticTurns = pgTable("socratic_turns", {
   // the last-3-sessions context block. Null for a turn asked before this
   // column existed.
   archetype: text("archetype"),
+  referenceAnswer: text("reference_answer"),
+  rung: text("rung"),
 });
 
 export const nodeFeedback = pgTable("node_feedback", {

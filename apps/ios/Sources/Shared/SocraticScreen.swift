@@ -2,13 +2,20 @@ import PostAnkiAPI
 import SwiftUI
 
 struct SocraticScreen: View {
-    let topic: Topic
+    let topicId: String
+    let title: String
     @State private var model: SocraticModel
     @State private var confirmsRestart = false
+    @State private var showsNextTopic = false
 
     init(topic: Topic) {
-        self.topic = topic
-        _model = State(initialValue: SocraticModel(topicId: topic.id))
+        self.init(topicId: topic.id, title: topic.title)
+    }
+
+    init(topicId: String, title: String) {
+        self.topicId = topicId
+        self.title = title
+        _model = State(initialValue: SocraticModel(topicId: topicId))
     }
 
     var body: some View {
@@ -19,7 +26,7 @@ struct SocraticScreen: View {
                 dialogue
             }
         }
-        .navigationTitle(topic.title)
+        .navigationTitle(title)
         .inlineNavigationTitle()
         .toolbar {
             if model.session != nil && !model.isFinished {
@@ -31,8 +38,16 @@ struct SocraticScreen: View {
         }
         .task { await model.start() }
         .sheet(isPresented: $model.showsSummary) {
-            SocraticSummarySheet(summary: model.summary)
+            SocraticSummarySheet(summary: model.summary, nextTopic: model.nextTopic) {
+                model.showsSummary = false
+                showsNextTopic = true
+            }
                 .macSheetMinSize()
+        }
+        .navigationDestination(isPresented: $showsNextTopic) {
+            if let next = model.nextTopic {
+                SocraticScreen(topicId: next.topicId, title: next.title)
+            }
         }
         .confirmationDialog("Start again?", isPresented: $confirmsRestart, titleVisibility: .visible) {
             Button("Start again", role: .destructive) {
@@ -57,7 +72,15 @@ struct SocraticScreen: View {
                 }
 
                 ForEach(model.messages) { message in
-                    ChatMessageRow(entry: message.entry, assistantLabel: "Mentor")
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let badge = SocraticProgressBadge.label(for: message.degree) {
+                            Text(badge)
+                                .zoomFont(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        ChatMessageRow(entry: message.entry, assistantLabel: "Mentor")
+                    }
                 }
 
                 if model.showsCheckpoint {
@@ -120,6 +143,8 @@ struct SocraticScreen: View {
 
 struct SocraticSummarySheet: View {
     let summary: SocraticSummary?
+    var nextTopic: SocraticNextTopic?
+    var onNextTopic: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -140,8 +165,27 @@ struct SocraticSummarySheet: View {
                         }
                     }
 
+                    if let count = summary.reviewFiledCount, count > 0 {
+                        Section { Text("\(count) sent for review") }
+                    }
+
+                    if let missed = summary.missedConcepts, !missed.isEmpty {
+                        Section("Missed concepts") {
+                            ForEach(missed, id: \.self) { Text($0) }
+                        }
+                    }
+
                     if let gap = summary.mostRecentGap {
                         Section("Most recent gap") { Text(gap.label) }
+                    }
+
+                    if let nextTopic {
+                        Section {
+                            Button("Next: \(nextTopic.title)") {
+                                dismiss()
+                                onNextTopic()
+                            }
+                        }
                     }
                 } else {
                     Text("Session ended.")
@@ -154,6 +198,17 @@ struct SocraticSummarySheet: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+    }
+}
+
+enum SocraticProgressBadge {
+    static func label(for degree: String?) -> String? {
+        switch degree {
+        case "correct": "On track"
+        case "slightly_wrong": "Partly there"
+        case "mostly_wrong": "Not yet"
+        default: nil
         }
     }
 }

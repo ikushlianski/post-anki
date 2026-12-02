@@ -29,6 +29,8 @@ function resetFakeSocraticRepo(overrides: Partial<SocraticSessionRow> = {}): voi
     createdAt: new Date("2026-08-14T08:00:00.000Z"),
     completedAt: null,
     checkpointShownAt: null,
+    reviewFiledCount: null,
+    endReason: null,
     ...overrides,
   };
   turnsStore = [];
@@ -49,6 +51,8 @@ function seedTurn(over: Partial<SocraticTurnRow> = {}): SocraticTurnRow {
     createdAt: new Date("2026-08-14T08:00:00.000Z"),
     answeredAt: null,
     archetype: null,
+    referenceAnswer: null,
+    rung: null,
     ...over,
   };
 
@@ -84,7 +88,14 @@ const insertTurn = vi.fn(async (turn: SocraticTurnRow) => {
   turnsStore.push({ ...turn });
 });
 const recordTurnAnswer = vi.fn(
-  async (turnId: string, answer: string, degree: string, action: string, now: string) => {
+  async (
+    turnId: string,
+    answer: string,
+    degree: string,
+    action: string,
+    now: string,
+    tutor: { referenceAnswer: string; rung: string } | null = null,
+  ) => {
     callLog.push("recordTurnAnswer");
     const t = turnsStore.find((x) => x.id === turnId);
 
@@ -93,9 +104,18 @@ const recordTurnAnswer = vi.fn(
       t.degree = degree as never;
       t.action = action as never;
       t.answeredAt = new Date(now);
+      t.referenceAnswer = tutor?.referenceAnswer ?? null;
+      t.rung = tutor?.rung ?? null;
     }
   },
 );
+const getMostRecentTurnArchetype = vi.fn(async (sessionId: string, gapId: string) => {
+  const rows = turnsStore
+    .filter((t) => t.sessionId === sessionId && t.gapId === gapId)
+    .sort((a, b) => b.order - a.order);
+
+  return rows[0]?.archetype ?? null;
+});
 const claimTurnAnswer = vi.fn(async (turnId: string, answer: string, now: string) => {
   const t = turnsStore.find((x) => x.id === turnId);
 
@@ -116,14 +136,20 @@ const releaseTurnAnswer = vi.fn(async (turnId: string) => {
     t.answeredAt = null;
   }
 });
-const completeSocraticSession = vi.fn(async (id: string, now: string) => {
+const completeSocraticSession = vi.fn(
+  async (id: string, now: string, endReason: SocraticSessionRow["endReason"] = null) => {
   if (sessionRow.id === id && sessionRow.status === "active") {
-    sessionRow = { ...sessionRow, status: "completed", completedAt: new Date(now) };
+    sessionRow = { ...sessionRow, status: "completed", completedAt: new Date(now), endReason };
 
     return { ...sessionRow };
   }
 
   return null;
+});
+const setReviewFiledCount = vi.fn(async (id: string, count: number) => {
+  if (sessionRow.id === id) {
+    sessionRow = { ...sessionRow, reviewFiledCount: count };
+  }
 });
 const markCheckpointShown = vi.fn(async (id: string, now: string) => {
   if (sessionRow.id === id && sessionRow.checkpointShownAt === null) {
@@ -147,11 +173,16 @@ vi.mock("./socratic.repo.js", () => ({
     degree: string,
     action: string,
     now: string,
-  ) => recordTurnAnswer(turnId, answer, degree, action, now),
+    tutor?: { referenceAnswer: string; rung: string } | null,
+  ) => recordTurnAnswer(turnId, answer, degree, action, now, tutor),
+  getMostRecentTurnArchetype: (sessionId: string, gapId: string) =>
+    getMostRecentTurnArchetype(sessionId, gapId),
   claimTurnAnswer: (turnId: string, answer: string, now: string) =>
     claimTurnAnswer(turnId, answer, now),
   releaseTurnAnswer: (turnId: string) => releaseTurnAnswer(turnId),
-  completeSocraticSession: (id: string, now: string) => completeSocraticSession(id, now),
+  completeSocraticSession: (id: string, now: string, endReason?: SocraticSessionRow["endReason"]) =>
+    completeSocraticSession(id, now, endReason),
+  setReviewFiledCount: (id: string, count: number) => setReviewFiledCount(id, count),
   markCheckpointShown: (id: string, now: string) => markCheckpointShown(id, now),
   createSocraticSession: (session: SocraticSessionRow) => createSocraticSession(session),
   getActiveSocraticSessionRow: () => getActiveSocraticSessionRow(),
@@ -162,6 +193,17 @@ const TOPIC_ROW = {
   title: "TanStack Start",
   depth: "working",
 } as unknown as TopicRow;
+
+const CORRECT_EVAL = {
+  degree: "correct",
+  whatWasRight: "",
+  pointOut: "",
+  explanation: "",
+  correctAnswer: "",
+  verdictLine: "Right.",
+  hint: "",
+  followUpQuestion: "",
+};
 
 const GAP: Gap = {
   id: "g1",
@@ -209,7 +251,24 @@ vi.mock("../probe/probe-grounding.js", () => ({
   gatherProbeGrounding: (...args: unknown[]) => gatherProbeGrounding(...args),
 }));
 
+const fileKeyedNotes = vi.fn(async (..._args: unknown[]) => ({
+  created: 0,
+  alreadyPresent: 0,
+  sourceIds: [] as string[],
+}));
+
+vi.mock("../mcp/file-keyed-notes.js", () => ({
+  fileKeyedNotes: (...args: unknown[]) => fileKeyedNotes(...args),
+}));
+
+const findNextTopic = vi.fn(async (..._args: unknown[]) => null as null | { topicId: string; title: string });
+
+vi.mock("./next-topic.js", () => ({
+  findNextTopic: (...args: unknown[]) => findNextTopic(...args),
+}));
+
 vi.mock("../curriculum/curriculum.repo.js", () => ({
+  getCurriculum: vi.fn(async () => ({ id: "c1", name: "High-load", subjectId: "s1" })),
   getCurriculumContextForTopic: vi.fn(async () => ({
     curriculumId: "c1",
     status: "confirmed",
@@ -239,13 +298,13 @@ vi.mock("../shared/log.js", () => ({
   log: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
-const generate = vi.fn();
+const evaluateSocratic = vi.fn();
 
-vi.mock("../mastra/mastra.js", () => ({
-  AGENT_KEYS: { socraticEval: "socraticEval" },
-  getMastra: () => ({ getAgent: () => ({ generate }) }),
+vi.mock("../mastra/socratic.agent.js", () => ({
+  evaluateSocratic: (...args: unknown[]) => evaluateSocratic(...args),
 }));
 
+const { TutorUnavailableError } = await import("./tutor-unavailable.error.js");
 const { answerSocraticSession, checkSessionIdle, completeSessionNow, startSocraticSession } =
   await import("./socratic.service.js");
 
@@ -292,15 +351,7 @@ describe("answerSocraticSession — soft checkpoint at 5+ exchanges (issue #27)"
     seedTurn();
     getTopicRow.mockResolvedValue(TOPIC_ROW);
     listGapsForTopic.mockResolvedValue([GAP]);
-    generate.mockResolvedValue({
-      object: {
-        degree: "correct",
-        whatWasRight: "",
-        pointOut: "",
-        explanation: "",
-        correctAnswer: "",
-      },
-    });
+    evaluateSocratic.mockResolvedValue(CORRECT_EVAL);
   });
 
   it("does not fire before the 5th answered turn, and fires exactly on it (AC 5, 6, 9)", async () => {
@@ -511,32 +562,20 @@ describe("LRU archetype rotation (issue #36) — session-id threading and turn s
     expect(insertedTurn.archetype).toBe("cross_cutting");
   });
 
-  it("AC 27, 30 — the retry branch (answerSocraticSession, same gap still open) also passes session.id, and stamps the reused archetype", async () => {
+  it("AC 27, 30 — the retry branch asks the tutor's narrower question and keeps the concept's archetype without a new model call", async () => {
     seedTurn({ id: "turn-1", archetype: "scenario_based" });
-    generate.mockResolvedValue({
-      object: {
-        degree: "mostly_wrong",
-        whatWasRight: "",
-        pointOut: "not quite",
-        explanation: "reconsider",
-        correctAnswer: "the real answer",
-      },
-    });
-    buildProbeQuestionForGap.mockResolvedValueOnce({
-      prompt: "Continuation question",
-      archetype: "scenario_based",
+    evaluateSocratic.mockResolvedValue({
+      ...CORRECT_EVAL,
+      degree: "mostly_wrong",
+      verdictLine: "Not quite yet.",
+      correctAnswer: "the real answer",
+      followUpQuestion: "What breaks first under load?",
     });
 
     const result = await answer("turn-1", "2026-08-14T08:01:00.000Z");
 
-    expect(buildProbeQuestionForGap).toHaveBeenCalledWith(
-      "t1",
-      GAP,
-      "socratic",
-      "2026-08-14T08:01:00.000Z",
-      "ss1",
-    );
-    expect(result.next?.id).toBeDefined();
+    expect(buildProbeQuestionForGap).not.toHaveBeenCalled();
+    expect(result.next?.prompt).toBe("What breaks first under load?");
 
     const insertedTurn = insertTurn.mock.calls[0]![0] as { archetype: string | null };
 
@@ -561,15 +600,7 @@ describe("answerSocraticSession — one answer per turn, none into a finished se
     seedTurn();
     getTopicRow.mockResolvedValue(TOPIC_ROW);
     listGapsForTopic.mockResolvedValue([GAP]);
-    generate.mockResolvedValue({
-      object: {
-        degree: "correct",
-        whatWasRight: "",
-        pointOut: "",
-        explanation: "",
-        correctAnswer: "",
-      },
-    });
+    evaluateSocratic.mockResolvedValue(CORRECT_EVAL);
   });
 
   it("should refuse a second submit for the same turn without calling the model again", async () => {
@@ -577,7 +608,7 @@ describe("answerSocraticSession — one answer per turn, none into a finished se
       { sessionId: "ss1", turnId: "turn-1", answer: "yes" },
       "2026-08-14T08:01:00.000Z",
     );
-    const callsAfterFirst = generate.mock.calls.length;
+    const callsAfterFirst = evaluateSocratic.mock.calls.length;
     const second = await answerSocraticSession(
       { sessionId: "ss1", turnId: "turn-1", answer: "changed my mind" },
       "2026-08-14T08:02:00.000Z",
@@ -585,7 +616,7 @@ describe("answerSocraticSession — one answer per turn, none into a finished se
 
     expect("error" in first).toBe(false);
     expect(second).toEqual({ error: "already_answered" });
-    expect(generate.mock.calls.length).toBe(callsAfterFirst);
+    expect(evaluateSocratic.mock.calls.length).toBe(callsAfterFirst);
     expect(turnsStore.find((t) => t.id === "turn-1")!.answer).toBe("yes");
   });
 
@@ -603,7 +634,7 @@ describe("answerSocraticSession — one answer per turn, none into a finished se
     const refused = results.filter((r) => "error" in r);
 
     expect(refused).toEqual([{ error: "already_answered" }]);
-    expect(generate).toHaveBeenCalledTimes(1);
+    expect(evaluateSocratic).toHaveBeenCalledTimes(1);
   });
 
   it("should refuse an answer into a completed session without calling the model", async () => {
@@ -616,7 +647,7 @@ describe("answerSocraticSession — one answer per turn, none into a finished se
     );
 
     expect(result).toEqual({ error: "session_completed" });
-    expect(generate).not.toHaveBeenCalled();
+    expect(evaluateSocratic).not.toHaveBeenCalled();
   });
 
   it("should free the turn for a retry when grounding or evaluation fails", async () => {
@@ -628,6 +659,31 @@ describe("answerSocraticSession — one answer per turn, none into a finished se
         "2026-08-14T08:01:00.000Z",
       ),
     ).rejects.toThrow("provider down");
+
+    const retry = await answerSocraticSession(
+      { sessionId: "ss1", turnId: "turn-1", answer: "yes" },
+      "2026-08-14T08:02:00.000Z",
+    );
+
+    expect("error" in retry).toBe(false);
+  });
+
+  it("should write nothing and free the turn when the tutor model fails, so the same question can be retried", async () => {
+    evaluateSocratic.mockRejectedValueOnce(new Error("model down"));
+
+    await expect(
+      answerSocraticSession(
+        { sessionId: "ss1", turnId: "turn-1", answer: "yes" },
+        "2026-08-14T08:01:00.000Z",
+      ),
+    ).rejects.toBeInstanceOf(TutorUnavailableError);
+
+    const turn = turnsStore.find((t) => t.id === "turn-1")!;
+
+    expect(turn.answer).toBeNull();
+    expect(turn.degree).toBeNull();
+    expect(recordTurnAnswer).not.toHaveBeenCalled();
+    expect(persistGaps).not.toHaveBeenCalled();
 
     const retry = await answerSocraticSession(
       { sessionId: "ss1", turnId: "turn-1", answer: "yes" },
@@ -653,5 +709,200 @@ describe("answerSocraticSession — one answer per turn, none into a finished se
     );
 
     expect("error" in retry).toBe(false);
+  });
+});
+
+describe("answerSocraticSession — tutor rung and reply", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetFakeSocraticRepo();
+    seedTurn();
+    getTopicRow.mockResolvedValue(TOPIC_ROW);
+    listGapsForTopic.mockResolvedValue([GAP]);
+  });
+
+  const MISS = {
+    ...CORRECT_EVAL,
+    degree: "slightly_wrong",
+    verdictLine: "You're partly there.",
+    hint: "Think about two writers.",
+    explanation: "Short explanation.",
+    correctAnswer: "The full reference answer for review cards only.",
+    followUpQuestion: "What happens to a read after a write?",
+  };
+
+  it("should hand the model the earlier tries on the same concept and the rung a miss leads to", async () => {
+    seedTurn({
+      id: "turn-0",
+      order: 0,
+      answer: "first try",
+      degree: "mostly_wrong",
+      action: "explain_hint",
+      answeredAt: new Date("2026-08-14T07:00:00.000Z"),
+    });
+    evaluateSocratic.mockResolvedValue(MISS);
+
+    await answer("turn-1", "2026-08-14T08:01:00.000Z");
+
+    const args = evaluateSocratic.mock.calls[0]!;
+
+    expect(args[5]).toBe("RESOLVE");
+    expect(args[6]).toEqual([{ answer: "first try", degree: "mostly_wrong" }]);
+  });
+
+  it("should store the reference answer and rung on the turn but never return the reference answer", async () => {
+    evaluateSocratic.mockResolvedValue(MISS);
+
+    const result = await answer("turn-1", "2026-08-14T08:01:00.000Z");
+    const stored = turnsStore.find((t) => t.id === "turn-1")!;
+
+    expect(stored.referenceAnswer).toBe(MISS.correctAnswer);
+    expect(stored.rung).toBe("NARROW");
+    expect(result.rung).toBe("NARROW");
+    expect(result.degree).toBe("slightly_wrong");
+    expect(JSON.stringify(result)).not.toContain(MISS.correctAnswer);
+    expect(result.next?.prompt).toBe(MISS.followUpQuestion);
+  });
+
+  it("should park the concept without revealing anything when the learner was never partly right", async () => {
+    seedTurn({
+      id: "turn-0",
+      order: 0,
+      answer: "no idea",
+      degree: "mostly_wrong",
+      action: "explain_hint",
+      answeredAt: new Date("2026-08-14T07:00:00.000Z"),
+    });
+    evaluateSocratic.mockResolvedValue({ ...MISS, degree: "mostly_wrong" });
+
+    const result = await answer("turn-1", "2026-08-14T08:01:00.000Z");
+
+    expect(result.rung).toBe("MOVE_ON");
+    expect(result.action).toBe("move_on");
+    expect(result.feedback).toContain("Let's park this one; it's going into your review cards.");
+    expect(result.feedback).not.toContain(MISS.explanation);
+  });
+});
+
+describe("answerSocraticSession and finalize — end reasons, review filing, next topic", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetFakeSocraticRepo();
+    getTopicRow.mockResolvedValue(TOPIC_ROW);
+    listGapsForTopic.mockResolvedValue([GAP]);
+    evaluateSocratic.mockResolvedValue(CORRECT_EVAL);
+  });
+
+  function seedAnswered(count: number): void {
+    for (let i = 1; i <= count; i++) {
+      seedTurn({
+        id: `done-${i}`,
+        order: i,
+        answer: "yes",
+        degree: "correct",
+        action: "advance",
+        answeredAt: new Date("2026-08-14T07:00:00.000Z"),
+      });
+    }
+  }
+
+  it("should end the session with the normal summary and reason turn_cap on the 30th answer", async () => {
+    seedAnswered(29);
+    seedTurn({ id: "last", order: 30 });
+
+    const result = await answer("last", "2026-08-14T08:00:00.000Z");
+
+    expect(result.status).toBe("completed");
+    expect(result.next).toBeNull();
+    expect(result.checkpointSummary?.exchangeCount).toBe(30);
+    expect(sessionRow.endReason).toBe("turn_cap");
+  });
+
+  it("should keep the session open on the 29th answer", async () => {
+    seedAnswered(28);
+    seedTurn({ id: "last", order: 29 });
+
+    const result = await answer("last", "2026-08-14T08:00:00.000Z");
+
+    expect(result.status).toBe("active");
+    expect(sessionRow.endReason).toBeNull();
+  });
+
+  it("should record the learner and idle reasons", async () => {
+    seedTurn({ answer: "yes", degree: "correct", action: "advance", answeredAt: new Date("2026-08-14T08:00:00.000Z") });
+    await completeSessionNow("ss1", "2026-08-14T09:00:00.000Z");
+
+    expect(sessionRow.endReason).toBe("learner");
+
+    resetFakeSocraticRepo();
+    seedTurn({ createdAt: new Date("2026-08-14T07:00:00.000Z") });
+    await checkSessionIdle("ss1", "2026-08-14T09:00:00.000Z");
+
+    expect(sessionRow.endReason).toBe("idle");
+  });
+
+  it("should file one note per revealed or parked concept and report the count", async () => {
+    seedTurn({ id: "a", gapId: "g1", conceptLabel: "Sharding", order: 1, answer: "x", degree: "mostly_wrong", action: "give_answer", rung: "REVEAL", referenceAnswer: "Split data by key.", answeredAt: new Date("2026-08-14T08:00:00.000Z") });
+    seedTurn({ id: "b", gapId: "g2", conceptLabel: "Hinted", order: 2, answer: "x", degree: "correct", action: "advance", rung: "CONFIRM", referenceAnswer: "Hidden.", answeredAt: new Date("2026-08-14T08:01:00.000Z") });
+    seedTurn({ id: "c", gapId: null, conceptLabel: "Opening", order: 3, answer: "x", degree: "mostly_wrong", action: "move_on", rung: "MOVE_ON", referenceAnswer: "Fallback.", answeredAt: new Date("2026-08-14T08:02:00.000Z") });
+
+    const result = unwrapComplete(await completeSessionNow("ss1", "2026-08-14T09:00:00.000Z"));
+
+    expect(fileKeyedNotes).toHaveBeenCalledWith(
+      [
+        { key: "socratic:ss1:g1", text: "Sharding\n\nSplit data by key." },
+        { key: "socratic:ss1:opening", text: "Opening\n\nFallback." },
+      ],
+      "s1",
+      { sourceKind: "ai-session", origin: "Socratic tutor: High-load / TanStack Start" },
+    );
+    expect(sessionRow.reviewFiledCount).toBe(2);
+    expect(result.summary?.missedConcepts).toEqual(["Sharding", "Opening"]);
+    expect(result.summary?.reviewFiledCount).toBe(2);
+  });
+
+  it("should not file anything on the race loser", async () => {
+    seedTurn({ rung: "REVEAL", referenceAnswer: "r", answer: "x", degree: "mostly_wrong", action: "give_answer", answeredAt: new Date("2026-08-14T08:00:00.000Z") });
+    await completeSessionNow("ss1", "2026-08-14T09:00:00.000Z");
+    fileKeyedNotes.mockClear();
+
+    await completeSessionNow("ss1", "2026-08-14T09:00:05.000Z");
+
+    expect(fileKeyedNotes).not.toHaveBeenCalled();
+  });
+
+  it("should still end the session and leave the count null when filing fails", async () => {
+    seedTurn({ rung: "REVEAL", referenceAnswer: "r", answer: "x", degree: "mostly_wrong", action: "give_answer", answeredAt: new Date("2026-08-14T08:00:00.000Z") });
+    fileKeyedNotes.mockRejectedValueOnce(new Error("db down"));
+
+    const result = unwrapComplete(await completeSessionNow("ss1", "2026-08-14T09:00:00.000Z"));
+
+    expect(result.completed).toBe(true);
+    expect(sessionRow.reviewFiledCount).toBeNull();
+    expect(result.summary?.reviewFiledCount).toBeUndefined();
+    expect(result.summary?.missedConcepts).toEqual(["Server functions"]);
+  });
+
+  it("should skip filing when the topic is gone", async () => {
+    seedTurn({ rung: "REVEAL", referenceAnswer: "r", answer: "x", degree: "mostly_wrong", action: "give_answer", answeredAt: new Date("2026-08-14T08:00:00.000Z") });
+    getTopicRow.mockResolvedValue(null as never);
+
+    const result = unwrapComplete(await completeSessionNow("ss1", "2026-08-14T09:00:00.000Z"));
+
+    expect(result.summary).toBeNull();
+    expect(fileKeyedNotes).not.toHaveBeenCalled();
+  });
+
+  it("should name the next topic when the topic completes", async () => {
+    seedTurn({ id: "t-open", gapId: null, conceptLabel: "Opening" });
+    seedTurn({ id: "prev", order: 0, gapId: null, conceptLabel: "Opening", answer: "p", answeredAt: new Date("2026-08-14T07:00:00.000Z"), degree: "mostly_wrong", action: "explain_hint" });
+    listGapsForTopic.mockResolvedValue([]);
+    findNextTopic.mockResolvedValue({ topicId: "t2", title: "Caching" });
+
+    const result = await answer("t-open", "2026-08-14T08:00:00.000Z");
+
+    expect(result.status).toBe("completed");
+    expect(result.nextTopic).toEqual({ topicId: "t2", title: "Caching" });
+    expect(sessionRow.endReason).toBe("topic_done");
   });
 });

@@ -21,7 +21,26 @@ export const socraticActionSchema = z.enum([
 
 export type SocraticAction = z.infer<typeof socraticActionSchema>;
 
-export const socraticSessionStatusSchema = z.enum(["active", "completed"]);
+export const socraticRungSchema = z.enum([
+  "CONFIRM",
+  "NARROW",
+  "POINTER",
+  "REVEAL",
+  "MOVE_ON",
+]);
+
+export type SocraticRung = z.infer<typeof socraticRungSchema>;
+
+export const socraticNextTopicSchema = z.object({
+  topicId: z.string(),
+  title: z.string(),
+});
+
+export type SocraticNextTopic = z.infer<typeof socraticNextTopicSchema>;
+
+export const socraticTutorUnavailableCode = "tutor_unavailable";
+
+export const socraticSessionStatusSchema =z.enum(["active", "completed"]);
 
 export type SocraticSessionStatus = z.infer<typeof socraticSessionStatusSchema>;
 
@@ -82,6 +101,8 @@ export const socraticSessionSummarySchema = z.object({
   crossCuttingConcerns: z.array(z.string()),
   exchangeCount: z.number().int(),
   topicMaturity: z.number().int(),
+  missedConcepts: z.array(z.string()).optional(),
+  reviewFiledCount: z.number().int().optional(),
 });
 
 export type SocraticSessionSummary = z.infer<typeof socraticSessionSummarySchema>;
@@ -104,6 +125,8 @@ export const answerSocraticResultSchema = z.object({
   // so the bot can render the checkpoint message without a second round
   // trip.
   checkpointSummary: socraticSessionSummarySchema.nullable(),
+  rung: socraticRungSchema.optional(),
+  nextTopic: socraticNextTopicSchema.nullable().optional(),
 });
 
 export type AnswerSocraticResult = z.infer<typeof answerSocraticResultSchema>;
@@ -130,6 +153,9 @@ export const socraticEvalSchema = z.object({
   pointOut: z.string(),
   explanation: z.string(),
   correctAnswer: z.string(),
+  verdictLine: z.string(),
+  hint: z.string(),
+  followUpQuestion: z.string(),
 });
 
 export type SocraticEval = z.infer<typeof socraticEvalSchema>;

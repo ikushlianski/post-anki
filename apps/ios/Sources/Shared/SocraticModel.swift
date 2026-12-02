@@ -7,6 +7,7 @@ struct SocraticMessage: Identifiable, Hashable {
     let id = UUID()
     let role: Role
     let text: String
+    var degree: String?
 
     var entry: ChatTranscriptEntry {
         ChatTranscriptEntry(role: role == .learner ? "user" : "assistant", text: text)
@@ -34,6 +35,7 @@ final class SocraticModel {
     var isFinished = false
     var blockedReason: String?
     var errorMessage: String?
+    var nextTopic: SocraticNextTopic?
 
     init(topicId: String) {
         self.topicId = topicId
@@ -97,7 +99,8 @@ final class SocraticModel {
     }
 
     private func apply(_ result: SocraticAnswerResult, from turn: SocraticTurn) {
-        messages.append(SocraticMessage(role: .mentor, text: result.feedback))
+        messages.append(SocraticMessage(role: .mentor, text: result.feedback, degree: result.degree))
+        nextTopic = result.nextTopic
         covered = result.conceptsCovered
         total = result.conceptsTotal
         maturity = result.topicMaturity

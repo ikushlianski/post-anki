@@ -83,8 +83,16 @@ public struct SocraticCheckpointSummary: Decodable, Sendable, Hashable {
     public let exchangeCount: Int?
 }
 
+public struct SocraticNextTopic: Decodable, Sendable, Hashable {
+    public let topicId: String
+    public let title: String
+}
+
 public struct SocraticAnswerResult: Decodable, Sendable, Hashable {
     public let action: String
+    public let degree: String?
+    public let rung: String?
+    public let nextTopic: SocraticNextTopic?
     public let feedback: String
     public let next: SocraticTurn?
     public let status: String
@@ -105,6 +113,8 @@ public struct SocraticSummary: Decodable, Sendable, Hashable {
     public let solidConcepts: [String]
     public let mostRecentGap: SocraticGap?
     public let exchangeCount: Int?
+    public let missedConcepts: [String]?
+    public let reviewFiledCount: Int?
 }
 
 public struct SocraticCompleteResult: Decodable, Sendable {
@@ -130,6 +140,8 @@ public enum QuizError: Sendable {
                 return "This course isn't confirmed yet. Confirm it on the web first."
             case (409, "calibration_required"?):
                 return "Take this course's calibration quiz on the web first."
+            case (503, "tutor_unavailable"?):
+                return "The tutor couldn't respond, try again"
             case (502, "generation_failed"?):
                 return "Couldn't generate questions right now. Try again."
             default:

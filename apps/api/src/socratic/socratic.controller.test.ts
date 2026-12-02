@@ -20,6 +20,8 @@ const {
   handleStartSocratic,
 } = await import("./socratic.controller.js");
 
+const { TutorUnavailableError } = await import("./tutor-unavailable.error.js");
+
 const statuses = [
   ["not_found", 404],
   ["not_confirmed", 409],
@@ -69,6 +71,28 @@ describe.each(routes)("socratic $name route", ({ mock, call }) => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ sessionId: "s1" });
+  });
+});
+
+describe("socratic answer route when the tutor model is down", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("should answer 503 with the tutor_unavailable code so the client can ask the learner to retry", async () => {
+    answerSocraticSession.mockRejectedValue(new TutorUnavailableError());
+    const res = fakeRes();
+
+    await handleAnswerSocratic(fakeReq(answerBody), res, "s1");
+
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ error: "tutor_unavailable", code: "tutor_unavailable" });
+  });
+
+  it("should not hide other failures behind the tutor_unavailable code", async () => {
+    answerSocraticSession.mockRejectedValue(new Error("db down"));
+
+    await expect(handleAnswerSocratic(fakeReq(answerBody), fakeRes(), "s1")).rejects.toThrow("db down");
   });
 });
 

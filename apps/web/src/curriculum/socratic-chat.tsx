@@ -2,7 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
 
-import { answerSocraticSession, startSocraticSession } from './socratic.api'
+import type { SocraticDegree, SocraticNextTopic, SocraticSessionSummary } from '@post-anki/shared'
+
+import {
+  answerSocraticSession,
+  completeSocraticSession,
+  startSocraticSession,
+} from './socratic.api'
+import { CalibrationRequired } from './socratic-calibration-required'
+import { DegreeBadge, SocraticSummary } from './socratic-summary'
 import { ItemFeedbackButtons } from '../feedback/item-feedback-buttons'
 import { CaptureQuestionButton } from '../open-questions/capture-question-button'
 
@@ -11,7 +19,10 @@ interface ChatMessage {
   role: 'mentor' | 'learner'
   text: string
   turnId?: string
+  degree?: SocraticDegree | null
 }
+
+class TutorUnavailableError extends Error {}
 
 export function SocraticChat({
   topicId,
@@ -32,6 +43,8 @@ export function SocraticChat({
   const [answer, setAnswer] = useState('')
   const [turnId, setTurnId] = useState<string | null>(null)
   const [completed, setCompleted] = useState(false)
+  const [nextTopic, setNextTopic] = useState<SocraticNextTopic | null>(null)
+  const [summary, setSummary] = useState<SocraticSessionSummary | null>(null)
   const pendingMessageId = useRef<string | null>(null)
   const seededSessionId = useRef<string | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -39,6 +52,11 @@ export function SocraticChat({
   useEffect(() => {
     if (session && seededSessionId.current !== session.id) {
       seededSessionId.current = session.id
+      setMessages([])
+      setAnswer('')
+      setCompleted(false)
+      setNextTopic(null)
+      setSummary(null)
 
       if (session.current) {
         setTurnId(session.current.id)
@@ -61,19 +79,30 @@ export function SocraticChat({
   }, [messages])
 
   const mutation = useMutation({
-    mutationFn: (vars: { turnId: string; answer: string }) =>
-      answerSocraticSession({
+    mutationFn: async (vars: { turnId: string; answer: string }) => {
+      const outcome = await answerSocraticSession({
         data: { sessionId: session!.id, turnId: vars.turnId, answer: vars.answer },
-      }),
-    onSuccess: (result, vars) => {
-      if (!result) {
-        return
+      })
+
+      if (outcome.ok) {
+        return outcome.result
       }
 
+      throw outcome.code === 'tutor_unavailable'
+        ? new TutorUnavailableError('tutor_unavailable')
+        : new Error(outcome.code)
+    },
+    onSuccess: (result, vars) => {
       setMessages((prev) => [
         ...prev,
-        { id: `${vars.turnId}-feedback`, role: 'mentor', text: result.feedback },
+        {
+          id: `${vars.turnId}-feedback`,
+          role: 'mentor',
+          text: result.feedback,
+          degree: result.degree,
+        },
       ])
+      setNextTopic(result.nextTopic ?? null)
 
       if (result.next && result.next.id !== vars.turnId) {
         setTurnId(result.next.id)
@@ -104,6 +133,17 @@ export function SocraticChat({
     },
   })
 
+  const finishMutation = useMutation({
+    mutationFn: () => completeSocraticSession({ data: { sessionId: session!.id } }),
+    onSuccess: (result) => {
+      if (result?.summary) {
+        setSummary(result.summary)
+        setCompleted(true)
+        setTurnId(null)
+      }
+    },
+  })
+
   function send() {
     if (!turnId || answer.trim().length === 0 || mutation.isPending) {
       return
@@ -126,27 +166,7 @@ export function SocraticChat({
   }
 
   if (startResult && !startResult.ok && startResult.code === 'calibration_required') {
-    return (
-      <div
-        className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-4"
-        data-testid="socratic-calibration-required"
-      >
-        <p className="text-sm text-amber-900">
-          Take this course’s calibration quiz first — it sets your starting depth for each topic
-          before the mentor dialogue opens.
-        </p>
-        {curriculumId ? (
-          <Link
-            to="/curriculum/$curriculumId/assess"
-            params={{ curriculumId }}
-            className="mt-2 inline-block text-sm font-medium text-amber-900 underline"
-            data-testid="socratic-calibration-required-link"
-          >
-            Take the calibration quiz
-          </Link>
-        ) : null}
-      </div>
-    )
+    return <CalibrationRequired curriculumId={curriculumId} />
   }
 
   if (!session) {
@@ -181,6 +201,7 @@ export function SocraticChat({
             >
               {message.text}
             </div>
+            {message.degree ? <DegreeBadge degree={message.degree} /> : null}
             {message.turnId ? (
               <>
                 <ItemFeedbackButtons itemType="socratic_turn" itemId={message.turnId} />
@@ -201,8 +222,30 @@ export function SocraticChat({
 
         {mutation.isError ? (
           <p role="alert" data-testid="socratic-error" className="text-xs text-red-600">
-            Couldn’t send that answer. Your text is back in the box, try again.
+            {mutation.error instanceof TutorUnavailableError
+              ? 'The tutor couldn’t respond, try again'
+              : 'Couldn’t send that answer. Your text is back in the box, try again.'}
           </p>
+        ) : null}
+
+        {finishMutation.isError || (finishMutation.isSuccess && !summary) ? (
+          <p role="alert" data-testid="socratic-finish-error" className="text-xs text-red-600">
+            Couldn’t finish the session, try again.
+          </p>
+        ) : null}
+
+        {summary ? <SocraticSummary summary={summary} /> : null}
+
+        {nextTopic ? (
+          <Link
+            to="/probe/$topicId"
+            params={{ topicId: nextTopic.topicId }}
+            search={{ mode: 'socratic', curriculumId }}
+            className="inline-block text-sm font-medium text-neutral-900 underline"
+            data-testid="socratic-next-topic"
+          >
+            Next topic: {nextTopic.title} →
+          </Link>
         ) : null}
 
         {completed ? (
@@ -239,6 +282,20 @@ export function SocraticChat({
             className="rounded-md bg-neutral-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
             Send
+          </button>
+        </div>
+      ) : null}
+
+      {!summary ? (
+        <div className="flex justify-end border-t border-neutral-200 p-2">
+          <button
+            type="button"
+            data-testid="socratic-finish"
+            disabled={mutation.isPending || finishMutation.isPending}
+            onClick={() => finishMutation.mutate()}
+            className="rounded-md border border-neutral-300 px-3 py-1 text-xs font-medium text-neutral-700 disabled:opacity-50"
+          >
+            Finish
           </button>
         </div>
       ) : null}

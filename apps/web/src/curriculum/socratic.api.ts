@@ -2,11 +2,14 @@ import { createServerFn } from '@tanstack/react-start'
 import {
   answerSocraticInput,
   startSocraticSessionInput,
-  type AnswerSocraticResult,
+  type CompleteSocraticSessionResult,
 } from '@post-anki/shared'
+import { z } from 'zod'
 
 import * as api from './api-client'
-import type { StartSocraticSessionResult } from './api-client'
+import type { AnswerSocraticOutcome, StartSocraticSessionResult } from './api-client'
+
+const completeSocraticInput = z.object({ sessionId: z.string() })
 
 export const startSocraticSession = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => startSocraticSessionInput.parse(data))
@@ -14,7 +17,11 @@ export const startSocraticSession = createServerFn({ method: 'POST' })
 
 export const answerSocraticSession = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => answerSocraticInput.parse(data))
+  .handler(({ data }): Promise<AnswerSocraticOutcome> => api.answerSocraticSession(data))
+
+export const completeSocraticSession = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => completeSocraticInput.parse(data))
   .handler(
-    ({ data }): Promise<AnswerSocraticResult | null> =>
-      api.answerSocraticSession(data),
+    ({ data }): Promise<CompleteSocraticSessionResult | null> =>
+      api.completeSocraticSession(data),
   )
