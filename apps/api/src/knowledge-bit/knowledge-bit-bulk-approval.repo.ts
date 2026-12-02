@@ -13,6 +13,22 @@ export async function approveKnowledgeBitsBulk(
   return db.transaction((tx) => approveKnowledgeBitsBulkIn(ids, tx));
 }
 
+export async function approveAllPendingKnowledgeBits(
+  db: DbExecutor = getDb(),
+): Promise<BulkApproveKnowledgeBitsResponse> {
+  return db.transaction(async (tx) => {
+    const rows = await tx.select({ id: knowledgeBits.id }).from(knowledgeBits)
+      .innerJoin(knowledgeSources, eq(knowledgeBits.knowledgeSourceId, knowledgeSources.id))
+      .where(and(eq(knowledgeBits.approvalState, "pending"), isNull(knowledgeSources.processedAt)));
+
+    if (rows.length === 0) {
+      return { approved: [], skipped: [] };
+    }
+
+    return approveKnowledgeBitsBulkIn(rows.map((row) => row.id), tx);
+  });
+}
+
 async function approveKnowledgeBitsBulkIn(
   ids: string[],
   db: DbExecutor,

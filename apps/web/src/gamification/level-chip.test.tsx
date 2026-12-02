@@ -51,7 +51,7 @@ describe('LevelChip', () => {
     const chip = await screen.findByTestId('level-chip')
 
     expect(chip.textContent).toContain('Level 1')
-    expect(chip.textContent).toContain('first points arrive with your first review')
+    expect(chip.textContent).toContain('Earn points by triaging, learning, or reviewing')
   })
 
   it('should show nothing when the profile cannot be loaded', async () => {

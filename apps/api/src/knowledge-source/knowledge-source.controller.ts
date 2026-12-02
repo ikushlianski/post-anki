@@ -41,6 +41,7 @@ const subjectIdInput = z.string().min(1).nullable().optional();
 const modelIdInput = knowledgeItemModelIdSchema.nullable().optional();
 const singleTextInput = z.object({
   text: z.string().max(KNOWLEDGE_SOURCE_MAX_CHARS),
+  sourceMode: z.enum(["personal", "imported"]).optional(),
   subjectId: subjectIdInput,
   modelId: modelIdInput,
   force: z.boolean().optional(),
@@ -51,6 +52,7 @@ const singleTextInput = z.object({
 });
 const batchTextInput = z.object({
   texts: z.array(z.string().max(KNOWLEDGE_SOURCE_MAX_CHARS)).min(1),
+  sourceMode: z.enum(["personal", "imported"]).optional(),
   subjectId: subjectIdInput,
   modelId: modelIdInput,
   force: z.boolean().optional(),
@@ -75,7 +77,11 @@ function addSource(
   omitNullUrl = false,
   highlights?: KnowledgeHighlight[],
   sourceAuthor: string | null = null,
+  sourceMode?: "personal" | "imported",
 ) {
+  if (sourceMode === "imported") {
+    return insertKnowledgeSource(text, subjectId, modelId, sourceUrl, targetPhrases, highlights, sourceAuthor, "imported-text");
+  }
   if (sourceAuthor !== null) {
     return insertKnowledgeSource(text, subjectId, modelId, sourceUrl, targetPhrases, highlights, sourceAuthor);
   }
@@ -268,12 +274,9 @@ export async function handleCreateKnowledgeSource(
       return;
     }
 
-    const batchSources = await insertKnowledgeSources(
-      texts,
-      subjectId,
-      body.data.modelId ?? null,
-      ...(body.data.targetPhrases ? [body.data.targetPhrases] : []),
-    );
+    const batchSources = body.data.sourceMode === "imported"
+      ? await insertKnowledgeSources(texts, subjectId, body.data.modelId ?? null, body.data.targetPhrases, "imported-text")
+      : await insertKnowledgeSources(texts, subjectId, body.data.modelId ?? null, ...(body.data.targetPhrases ? [body.data.targetPhrases] : []));
     await kickSourcesAfterAdd(batchSources.map((s) => s.id));
     sendJson(res, 201, batchSources);
     return;
@@ -345,6 +348,7 @@ export async function handleCreateKnowledgeSource(
           subjectId,
           modelId: body.data.modelId ?? null,
           sourceUrl: pageUrl,
+          ...(body.data.sourceMode === "imported" ? { origin: "imported-text" as const } : {}),
           targetPhrases: body.data.targetPhrases,
           force: body.data.force === true,
         });
@@ -366,6 +370,8 @@ export async function handleCreateKnowledgeSource(
     body.data.targetPhrases,
     true,
     storedHighlights,
+    null,
+    body.data.sourceMode,
   );
   await kickSourcesAfterAdd([source.id]);
   sendJson(res, 201, source);

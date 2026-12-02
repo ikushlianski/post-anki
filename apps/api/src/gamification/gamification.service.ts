@@ -5,12 +5,11 @@ import { readMotivationSettings } from "../motivation/motivation-settings.repo.j
 import { readOutcomeBadgeInputs } from "../motivation/motivation-badge-inputs.js";
 import { getStreak } from "../streak/streak.service.js";
 import type { Tx } from "../shared/merge-lock.js";
+import { readActivityPoints } from "./activity-points.repo.js";
 import {
   countMasteredCards,
   countReviews,
   countReviewsBySubject,
-  sumPoints,
-  sumPointsForDay,
   type ReviewPointEventRecord,
 } from "./review-point-event.repo.js";
 
@@ -18,7 +17,7 @@ export async function reviewPointsForEventInTx(
   tx: Tx,
   event: ReviewPointEventRecord | null,
 ): Promise<ReviewPoints> {
-  const totalPoints = await sumPoints(tx);
+  const { total: totalPoints } = await readActivityPoints(tx);
   const level = playerLevel(totalPoints).level;
 
   if (!event) {
@@ -38,9 +37,8 @@ export async function reviewPointsForEventInTx(
 
 export async function getGamificationProfile(now: Date = new Date()): Promise<GamificationProfile> {
   const { timeZone } = await readMotivationSettings();
-  const [totalPoints, todayPoints, masteredCards, totalReviews, subjectReviews, streak] = await Promise.all([
-    sumPoints(),
-    sumPointsForDay(localDateString(now, timeZone)),
+  const [points, masteredCards, totalReviews, subjectReviews, streak] = await Promise.all([
+    readActivityPoints(undefined, { day: localDateString(now, timeZone), timeZone }),
     countMasteredCards(),
     countReviews(),
     countReviewsBySubject(),
@@ -50,8 +48,8 @@ export async function getGamificationProfile(now: Date = new Date()): Promise<Ga
   const achievements = await readOutcomeBadgeInputs();
 
   return {
-    player: playerLevel(totalPoints),
-    todayPoints,
+    player: playerLevel(points.total),
+    todayPoints: points.today,
     streak: { current: streak.currentStreak, longest: streak.longestStreak },
     masteredCards,
     badges: evaluateBadges({

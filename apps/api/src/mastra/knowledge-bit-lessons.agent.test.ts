@@ -22,7 +22,7 @@ describe("LESSONS_INSTRUCTIONS", () => {
     "same language as the source": "Write every field in the same language as the source.",
     "never translate": "Never translate",
     "lesson count": "Between 0 and 8 lessons",
-    "every substantive paragraph is a card source": "at least one card for every substantive paragraph",
+    "coverage follows source policy": "Follow the source coverage policy",
     "no first person": "Never write a lesson in the first person",
     "story goes to example": "A personal story or anecdote yields the principle it illustrates",
     "no narrator life lessons": "Never make a lesson about the narrator's own life",
@@ -45,13 +45,15 @@ describe("buildKnowledgeBitLessonsPrompt", () => {
       "<reviewer_feedback>\nx\n</reviewer_feedback>",
     );
 
-    expect(prompt).toBe(
+    expect(prompt.split("\n")).toEqual(
       [
         "The source is written in English. Write every field in English.",
-        "<reviewer_feedback>\nx\n</reviewer_feedback>",
-        "<learning_intent>\nRun a small business.\n</learning_intent>",
-        "<source>\nSalt lowers the freezing point.\n</source>",
-      ].join("\n"),
+        "<reviewer_feedback>", "x", "</reviewer_feedback>",
+        expect.stringContaining("PERSONAL NOTES:"),
+        "<learning_intent>", "Run a small business.", "</learning_intent>",
+        "<source>", "Salt lowers the freezing point.", "</source>",
+        "Check the source coverage policy and quote accuracy before returning the JSON.",
+      ],
     );
   });
 

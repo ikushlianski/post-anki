@@ -11,7 +11,7 @@ enum MacLibraryFeatures {
             systemImage: "tray",
             badge: { PendingReviewCountStore.shared.count },
             isShown: { PendingReviewCountStore.shared.showsTriage },
-            detail: { navigator in AnyView(MacKnowledgeInboxView(onTriageFinished: { navigator.select("review") })) }
+            detail: { _ in AnyView(MacKnowledgeInboxView()) }
         ),
         MacFeature(
             id: "sources",

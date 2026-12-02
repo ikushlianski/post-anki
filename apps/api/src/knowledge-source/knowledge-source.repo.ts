@@ -25,6 +25,7 @@ export async function insertKnowledgeSource(
   targetPhrases?: string[],
   highlights?: KnowledgeHighlight[],
   sourceAuthor: string | null = null,
+  origin?: "imported-text",
 ): Promise<KnowledgeSource> {
   const accent = normalizeTargetPhrases(targetPhrases);
   const row = {
@@ -36,6 +37,7 @@ export async function insertKnowledgeSource(
     extractionModelId,
     ...(sourceUrl === null ? {} : { sourceUrl }),
     ...(sourceAuthor === null ? {} : { sourceAuthor }),
+    ...(origin ? { origin } : {}),
     ...(accent === null ? {} : { targetPhrases: accent }),
     ...(highlights && highlights.length > 0 ? { highlights } : {}),
   };
@@ -61,6 +63,7 @@ export async function insertKnowledgeSources(
   subjectId: string | null = null,
   extractionModelId: string | null = null,
   targetPhrases?: string[],
+  origin?: "imported-text",
 ): Promise<KnowledgeSource[]> {
   if (rawTexts.length === 0) {
     return [];
@@ -76,6 +79,7 @@ export async function insertKnowledgeSources(
     subjectId,
     extractionModelId,
     ...(accent === null ? {} : { targetPhrases: accent }),
+    ...(origin ? { origin } : {}),
   }));
 
   await getDb().insert(knowledgeSources).values(rows);
@@ -89,6 +93,7 @@ export interface SplitKnowledgeSourceOptions {
   sourceUrl: string | null;
   targetPhrases?: string[];
   importKeyBase: string | null;
+  origin?: "imported-text";
 }
 
 export async function insertSplitKnowledgeSources(
@@ -108,6 +113,7 @@ export async function insertSplitKnowledgeSources(
     subjectId: options.subjectId,
     extractionModelId: options.modelId,
     importKey: options.importKeyBase === null ? null : `${options.importKeyBase}:${index}`,
+    ...(options.origin ? { origin: options.origin } : {}),
     ...(options.sourceUrl === null ? {} : { sourceUrl: options.sourceUrl }),
     ...(accent === null ? {} : { targetPhrases: accent }),
   }));

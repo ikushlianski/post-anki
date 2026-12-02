@@ -168,6 +168,10 @@ export function validateSourceItem(
     return { ok: false, reason: "quote_not_in_source" };
   }
 
+  if (item.context && (item.context.length > 1000 || hasInjectedMarkup([item.context], sourceText))) {
+    delete item.context;
+  }
+
   const texts = [item.statement, item.question, item.answer];
 
   if (hasInjectedMarkup(texts, sourceText)) {

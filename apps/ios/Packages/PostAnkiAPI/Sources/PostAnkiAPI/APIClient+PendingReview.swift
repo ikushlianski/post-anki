@@ -58,6 +58,14 @@ extension APIClient {
         )
     }
 
+    public static func approveAllPendingKnowledgeBits() async throws -> PendingReviewBulkApprovalResult {
+        try await request(
+            "/knowledge-bits/approvals",
+            method: "POST",
+            body: ["allPending": true]
+        )
+    }
+
     public static func restoreKnowledgeBit(id: String) async throws {
         let _: EmptyResponse = try await request("/knowledge-bits/\(encodedSegment(id))/restore", method: "POST")
     }

@@ -203,6 +203,10 @@ public enum APIClient {
         return rows.elements
     }
 
+    public static func listKnowledgeSubjectSuggestions() async throws -> [String] {
+        try await request("/subjects/knowledge-suggestions")
+    }
+
     public static func listCurricula() async throws -> [Curriculum] {
         try await request("/curricula")
     }

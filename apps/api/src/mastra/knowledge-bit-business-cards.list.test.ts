@@ -44,8 +44,8 @@ describe("list-aware business card writer", () => {
   it("should tell the writer to give every substantive paragraph its own card", () => {
     const prompt = buildBusinessCardsPrompt(MULTI_PARAGRAPH_SOURCE);
 
-    expect(prompt).toContain("each paragraph, and each standalone fact sentence, as its own source of cards");
-    expect(prompt).toContain("skip only filler, greetings or ads");
+    expect(prompt).toContain("Treat each substantive paragraph as at least one distinct candidate");
+    expect(prompt).toContain("Inspect every sentence for additional distinct knowledge");
     expect(prompt).toContain("Write at most 8 cards in total");
   });
 
@@ -75,6 +75,7 @@ describe("list-aware business card writer", () => {
   });
 
   it("should write at least one card for each substantive paragraph and skip the ad", async () => {
+    generateMock.mockResolvedValueOnce(reply(MULTI_PARAGRAPH_CARDS));
     generateMock.mockResolvedValueOnce(reply(MULTI_PARAGRAPH_CARDS));
 
     const drafts = await runKnowledgeBitSourceItems(MULTI_PARAGRAPH_SOURCE, { subjectKind: "business" });

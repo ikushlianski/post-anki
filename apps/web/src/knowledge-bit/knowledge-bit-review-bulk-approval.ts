@@ -85,6 +85,7 @@ export function useBulkApproval({
 
   return {
     bulkMessage,
+    approveManyById: (ids: string[]) => approveMany(sources.flatMap((source) => source.bits).filter((bit) => ids.includes(bit.id))),
     pendingBulk,
     isConfirmingAll: pendingBulk?.kind === 'all',
     confirmingSourceId: pendingBulk?.kind === 'source' ? pendingBulk.sourceId : null,

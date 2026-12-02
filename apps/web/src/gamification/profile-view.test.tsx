@@ -39,7 +39,7 @@ describe('ProfileView', () => {
     )
 
     expect(screen.getByTestId('profile-level').textContent).toContain('Level 1')
-    expect(screen.getByTestId('profile-level').textContent).toContain('You are at the start')
+    expect(screen.getByTestId('profile-level').textContent).toContain('Earn points by triaging cards')
     expect(screen.getByText('No badges yet.')).toBeTruthy()
   })
 

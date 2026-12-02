@@ -1,12 +1,18 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { chunkSourceText } from "./knowledge-bit-source-chunking.js";
+import { chunkSourceText, maxSourceUnits } from "./knowledge-bit-source-chunking.js";
 
 function squash(text: string): string {
   return text.replace(/\s+/g, "");
 }
 
 describe("chunkSourceText", () => {
+  it("should leave room for more cards when a personal note has many paragraphs", () => {
+    const note = Array.from({ length: 5 }, (_, i) => `Distinct thought ${i}.`).join("\n\n");
+    expect(chunkSourceText(note, 3000, maxSourceUnits("prose"))).toHaveLength(2);
+    expect(chunkSourceText(note, 3000, maxSourceUnits("imported-prose"))).toEqual([note]);
+  });
+
   it("should keep a short paste as a single chunk so the writer sees the whole source", () => {
     expect(chunkSourceText("One paragraph.\n\nAnother one.")).toEqual(["One paragraph.\n\nAnother one."]);
   });

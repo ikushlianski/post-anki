@@ -74,14 +74,14 @@ struct ZoomFont {
         switch style {
         case .largeTitle: 26
         case .title: 22
-        case .title2: 17
-        case .title3: 15
-        case .headline, .body: 13
-        case .callout: 13
-        case .subheadline: 12
-        case .footnote: 12
-        case .caption: 11
-        default: 10
+        case .title2: 19
+        case .title3: 17
+        case .headline, .body: 16
+        case .callout: 16
+        case .subheadline: 15
+        case .footnote: 15
+        case .caption: 14
+        default: 14
         }
         #else
         switch style {

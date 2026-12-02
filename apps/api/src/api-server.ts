@@ -1,3 +1,4 @@
+import { listKnowledgeSubjectSuggestions } from "./subject/subject-knowledge-suggestions.repo.js";
 import http from "node:http";
 import crypto from "node:crypto";
 import { loadEnv } from "./shared/env.js";
@@ -734,6 +735,8 @@ async function route(
       return handleListSyncKeys(res);
     case "checkWebAuth":
       return handleWebAuthCheck(req, res);
+    case "listKnowledgeSubjectSuggestions":
+      return sendJson(res, 200, await listKnowledgeSubjectSuggestions());
     case "listSubjects":
       return handleListSubjects(res, url.searchParams.get("query"));
     case "createSubject":

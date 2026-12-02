@@ -9,7 +9,7 @@ struct FocusTriageView: View {
     @Bindable var session: FocusTriageSessionModel
     @Binding var editingBit: PendingReviewBit?
     let onClose: () -> Void
-    let onFinished: () -> Void
+    let onFinished: (String?) -> Void
 
     @State var departing: DepartingCard?
     @State var chatPromptOpen = false
@@ -69,7 +69,7 @@ struct FocusTriageView: View {
         .onChange(of: isQueueEmpty) { wasEmpty, isEmpty in
             guard hasLoaded, !wasEmpty, isEmpty, session.isOpen else { return }
 
-            Task { await leaveToReview() }
+            Task { await finishAndReturnToInbox() }
         }
         .onDisappear {
             triage.stopPolling()
@@ -156,10 +156,11 @@ struct FocusTriageView: View {
 
     var isQueueEmpty: Bool { shown == nil }
 
-    func leaveToReview() async {
+    func finishAndReturnToInbox() async {
+        let subjectId = triage.subjectFilter
         guard await session.endSession() else { return }
 
-        onFinished()
+        onFinished(subjectId)
     }
 
     func decide(_ bit: PendingReviewBit, source: PendingReviewSource?, approve: Bool) async -> Bool {
@@ -207,7 +208,7 @@ struct FocusTriageView: View {
     func closeWithoutSession() {
         triage.list.notice = "Triage finished. This session wasn't saved, so no feedback was sent."
         onClose()
-        onFinished()
+        onFinished(triage.subjectFilter)
     }
 
     private func announce(_ text: String) {

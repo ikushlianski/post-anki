@@ -11,7 +11,10 @@ extension PendingReviewScreen {
 
     func startFreshTriage(subjectId: String?) {
         Task {
-            if await session.startFresh(subjectId: subjectId) { focusOpen = true }
+            if await session.startFresh(subjectId: subjectId) {
+                finishedSubjectId = nil
+                focusOpen = true
+            }
         }
     }
     #endif
@@ -20,11 +23,13 @@ extension PendingReviewScreen {
         Task {
             await triage.setScope(subjectId)
             await triage.recorder.begin(subjectId: subjectId)
+            finishedSubjectId = nil
             macTriageStarted = true
         }
     }
 
-    func leaveMacTriage() {
+    func leaveMacTriage(completed: Bool = false) {
+        if completed { rememberFinishedSubject(triage.subjectFilter) }
         macTriageStarted = false
         triage.subjectFilter = nil
         model.scopeSubjectId = nil
@@ -35,6 +40,11 @@ extension PendingReviewScreen {
             await model.load()
             await subjects.load()
         }
+    }
+
+    func rememberFinishedSubject(_ subjectId: String?) {
+        finishedSubjectId = subjectId
+        finishedSubjectOrder = subjects.rows.map(\.subjectId)
     }
 
     var showsTriage: Bool {
@@ -73,6 +83,22 @@ extension PendingReviewScreen {
             layout = layout == .list ? .triage : .list
         }
         #endif
+    }
+
+    @ViewBuilder
+    var recentReview: some View {
+        Section {
+            NavigationLink {
+                TriageSubjectListScreen(subjectId: nil, name: "Latest items", expectedCount: subjects.totalPending, newest: true) {
+                    await model.load()
+                    await subjects.load()
+                }
+            } label: {
+                Label("Latest items", systemImage: "clock.arrow.circlepath")
+                    .zoomFont(.headline)
+            }
+            .listRowSeparator(.hidden)
+        }
     }
 
     var isEmptyState: Bool {
@@ -115,8 +141,11 @@ extension PendingReviewScreen {
             #endif
         } else if showsTriage && isMac && !macTriageStarted {
             List {
+                recentReview
+                nextTriageSubject
                 TriageSubjectsSection(
                     model: subjects,
+                    onReviewChanged: { await model.load(); await subjects.load() },
                     onPick: { startMacTriage(subjectId: $0) },
                     onTriageAll: { startMacTriage(subjectId: nil) }
                 )
@@ -126,10 +155,7 @@ extension PendingReviewScreen {
             PendingReviewTriageView(
                 model: triage,
                 editingBit: $editingBit,
-                onBackToSubjects: {
-                    leaveMacTriage()
-                    onTriageFinished?()
-                }
+                onBackToSubjects: { leaveMacTriage() }
             )
                 .saveFailurePrompt(
                     triage.saveFailure,
@@ -138,6 +164,8 @@ extension PendingReviewScreen {
                 )
         } else {
             List {
+                recentReview
+                nextTriageSubject
                 #if os(iOS)
                 if !model.sources.isEmpty {
                     TriageEntrySection(
@@ -147,6 +175,7 @@ extension PendingReviewScreen {
                         isStarting: session.busy,
                         startError: session.error,
                         onResume: { Task { await startTriage() } },
+                        onReviewChanged: { await model.load(); await subjects.load() },
                         onPick: { startFreshTriage(subjectId: $0) }
                     )
                 }
@@ -189,6 +218,25 @@ extension PendingReviewScreen {
             .refreshable {
                 await model.load()
                 await subjects.load()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var nextTriageSubject: some View {
+        if let finishedSubjectId, let next = subjects.nextSubject(after: finishedSubjectId, in: finishedSubjectOrder) {
+            Section {
+                Button {
+                    #if os(iOS)
+                    startFreshTriage(subjectId: next.subjectId)
+                    #else
+                    startMacTriage(subjectId: next.subjectId)
+                    #endif
+                } label: {
+                    Label("Triage next: \(next.path)", systemImage: "arrow.right.circle")
+                        .zoomFont(.headline)
+                }
+                .accessibilityIdentifier("triage-next-subject")
             }
         }
     }

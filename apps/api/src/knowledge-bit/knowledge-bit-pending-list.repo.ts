@@ -1,5 +1,5 @@
 import { alias } from "drizzle-orm/pg-core";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import {
   isOrderedListKind,
   rejectReasonCodesForSubjectType,
@@ -20,6 +20,7 @@ export async function listPendingKnowledgeBitsForReview(
   db: DbExecutor = getDb(),
   subjectId?: string,
   cursor?: PendingReviewCursor,
+  newest = false,
 ): Promise<PendingKnowledgeSourceForReview[]> {
   const suggestedSubjects = alias(subjects, "suggested_subjects");
   const bitRows = await db
@@ -55,7 +56,7 @@ export async function listPendingKnowledgeBitsForReview(
     .leftJoin(subjects, eq(subjects.id, knowledgeSources.subjectId))
     .leftJoin(suggestedSubjects, and(isNull(knowledgeSources.subjectId), eq(suggestedSubjects.id, knowledgeSources.suggestedSubjectId)))
     .where(and(pendingReviewFilter(subjectId), pendingReviewCursorFilter(cursor)))
-    .orderBy(asc(knowledgeBits.createdAt), asc(knowledgeBits.id))
+    .orderBy(newest ? desc(knowledgeBits.createdAt) : asc(knowledgeBits.createdAt), newest ? desc(knowledgeBits.id) : asc(knowledgeBits.id))
     .limit(limit);
 
   if (bitRows.length === 0) {

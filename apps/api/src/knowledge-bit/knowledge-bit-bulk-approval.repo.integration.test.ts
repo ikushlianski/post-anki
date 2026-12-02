@@ -33,7 +33,7 @@ await migratePool.end();
 process.env.DATABASE_URL = DATABASE_URL;
 process.env.OPENROUTER_API_KEY = "e2e-dummy-key";
 
-const { approveKnowledgeBitsBulk, countPendingKnowledgeBits } = await import(
+const { approveKnowledgeBitsBulk, approveAllPendingKnowledgeBits, countPendingKnowledgeBits } = await import(
   "./knowledge-bit-bulk-approval.repo.js"
 );
 
@@ -91,6 +91,25 @@ async function stateOf(id: string): Promise<string> {
 
   return rows[0]!.approval_state as string;
 }
+
+describe("approveAllPendingKnowledgeBits (real Postgres)", () => {
+  it("approves more than one page while leaving items without questions pending", async () => {
+    const source = `ksrc_${randomUUID()}`;
+    const prefix = `kb_${randomUUID()}_`;
+    await client.query(`INSERT INTO knowledge_sources (id, kind, raw_text, status) VALUES ($1, 'prose', 'batch', 'pending')`, [source]);
+    await client.query(`INSERT INTO knowledge_bits (id, knowledge_source_id, ordinal, body, approval_state)
+      SELECT $1 || n::text, $2, n, 'batch bit', 'pending' FROM generate_series(1, 201) n`, [prefix, source]);
+    await client.query(`INSERT INTO knowledge_bit_question_variants (id, knowledge_bit_id, kind, "order", prompt, answer)
+      SELECT 'var_' || $1 || n::text, $1 || n::text, 'wh_question', 0, 'Question', 'Answer' FROM generate_series(1, 201) n`, [prefix]);
+    const waiting = await seedBit("pending", false);
+
+    const result = await approveAllPendingKnowledgeBits();
+
+    expect(result.approved.filter((id) => id.startsWith(prefix))).toHaveLength(201);
+    expect(result.skipped).toContainEqual({ id: waiting, reason: "no_variant" });
+    expect(await stateOf(waiting)).toBe("pending");
+  });
+});
 
 describe("approveKnowledgeBitsBulk (real Postgres)", () => {
   it("should approve pending bits that have a live variant", async () => {

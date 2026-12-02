@@ -35,7 +35,7 @@ describe("INSTRUCTIONS (cards)", () => {
     "question does not contain its answer": "not contain its own answer",
     "answer short": "short and grounded",
     "answer uses only the lesson": "using only what the",
-    "kind why when a reason is given": "why - when the lesson gives a reason",
+    "kind why when a mechanism is stated": "why - use only for a specific mechanism or consequence stated in the lesson",
     "fill_blank with exactly one blank": "exactly one blank written as ____",
     "fill_blank on the load-bearing term": "load-bearing term",
     "cloze for several independent terms": "cloze - only when one sentence holds 2 to 5 independently testable terms",
@@ -47,7 +47,7 @@ describe("INSTRUCTIONS (cards)", () => {
     "direct question is the default": "Default to a direct question",
     "basic is the default kind": "basic - the default",
     "basic is never yes/no": "never a yes/no question",
-    "several cards by default": "Write 2 to 3 cards per lesson",
+    "one or more distinct cards": "Write 1 to 3 cards per lesson",
     "at most three cards": "Never more than 3 per lesson",
     "apply the principle": "make the learner apply",
     "keep claim strength": "Keep the strength of every claim",
@@ -87,8 +87,8 @@ describe("INSTRUCTIONS (cards)", () => {
     expect(CODE_CARD_RULES).toContain("when to use this API");
   });
 
-  it("should list the kinds in the order why, basic, fill_blank, cloze", () => {
-    const positions = ["1. why", "2. basic", "3. fill_blank", "4. cloze"].map((marker) => INSTRUCTIONS.indexOf(marker));
+  it("should prioritize basic cards over why, fill_blank and cloze", () => {
+    const positions = ["1. basic", "2. why", "3. fill_blank", "4. cloze"].map((marker) => INSTRUCTIONS.indexOf(marker));
 
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);

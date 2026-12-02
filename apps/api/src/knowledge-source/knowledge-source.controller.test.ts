@@ -96,6 +96,24 @@ beforeEach(() => {
 });
 
 describe("handleCreateKnowledgeSource", () => {
+  it("should record pasted author text as imported for extraction", async () => {
+    mockInsertKnowledgeSource.mockResolvedValue({ id: "ks_import" });
+    const res = fakeRes();
+    await handleCreateKnowledgeSource(fakeReq({ text: "An author's idea.", sourceMode: "imported" }), res);
+
+    expect(res.status).toBe(201);
+    expect(mockInsertKnowledgeSource).toHaveBeenCalledWith("An author's idea.", null, null, null, undefined, [], null, "imported-text");
+  });
+
+  it("should record a batch of author text as imported", async () => {
+    mockInsertKnowledgeSources.mockResolvedValue([{ id: "ks_import" }]);
+    const res = fakeRes();
+    await handleCreateKnowledgeSource(fakeReq({ texts: ["An author's idea."], sourceMode: "imported" }), res);
+
+    expect(res.status).toBe(201);
+    expect(mockInsertKnowledgeSources).toHaveBeenCalledWith(["An author's idea."], null, null, undefined, "imported-text");
+  });
+
   it("400s on empty text, without inserting anything", async () => {
     const res = fakeRes();
     await handleCreateKnowledgeSource(fakeReq({ text: "" }), res);
@@ -579,6 +597,15 @@ describe("handleCreateKnowledgeSource long paste", () => {
     expect(mockKick).toHaveBeenCalledTimes(1);
     expect(mockKick).toHaveBeenCalledWith(["ks_a", "ks_b"]);
     expect(mockInsertKnowledgeSource).not.toHaveBeenCalled();
+  });
+
+  it("should preserve the author-text choice in every split source", async () => {
+    mockSplitLongPaste.mockResolvedValue(parts);
+    const res = fakeRes();
+    await handleCreateKnowledgeSource(fakeReq({ text: longText, sourceMode: "imported" }), res);
+
+    expect(res.status).toBe(201);
+    expect(mockInsertSplit.mock.calls[0]?.[1]).toMatchObject({ origin: "imported-text" });
   });
 
   it("should save exactly one source with the usual response when the split fails", async () => {

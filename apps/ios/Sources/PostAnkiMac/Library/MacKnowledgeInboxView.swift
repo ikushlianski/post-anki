@@ -1,10 +1,8 @@
 import SwiftUI
 
 struct MacKnowledgeInboxView: View {
-    let onTriageFinished: () -> Void
-
     var body: some View {
-        PendingReviewScreen(onTriageFinished: onTriageFinished)
+        PendingReviewScreen()
             .navigationTitle("Knowledge Inbox")
             .task { await PendingReviewCountStore.shared.refresh() }
     }

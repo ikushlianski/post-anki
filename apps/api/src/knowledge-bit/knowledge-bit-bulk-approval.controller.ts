@@ -1,9 +1,11 @@
 import type http from "node:http";
+import { z } from "zod";
 import { bulkApproveKnowledgeBitsInput } from "@post-anki/shared";
 import { readJsonBody, sendJson } from "../shared/http.js";
 import { embedApprovedKnowledgeBits } from "./knowledge-bit-approval-embedding.orchestrator.js";
 import {
   approveKnowledgeBitsBulk,
+  approveAllPendingKnowledgeBits,
   countPendingKnowledgeBits,
 } from "./knowledge-bit-bulk-approval.repo.js";
 import { getTriageEnabled } from "../admin-settings/admin-settings.repo.js";
@@ -15,14 +17,16 @@ export async function handleBulkApproveKnowledgeBits(
   req: http.IncomingMessage,
   res: http.ServerResponse,
 ): Promise<void> {
-  const body = await readJsonBody(req, bulkApproveKnowledgeBitsInput);
+  const body = await readJsonBody(req, z.union([bulkApproveKnowledgeBitsInput, z.object({ allPending: z.literal(true) })]));
 
   if (!body.ok) {
     sendJson(res, 400, { error: "invalid_input", message: body.issues });
     return;
   }
 
-  const result = await approveKnowledgeBitsBulk(body.data.knowledgeBitIds);
+  const result = "allPending" in body.data
+    ? await approveAllPendingKnowledgeBits()
+    : await approveKnowledgeBitsBulk(body.data.knowledgeBitIds);
 
   await embedApprovedKnowledgeBits(result.approved);
 

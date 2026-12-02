@@ -323,6 +323,10 @@ function mapCurriculum(curriculum: be.Curriculum): Curriculum {
   }
 }
 
+export async function listKnowledgeSubjectSuggestions(): Promise<string[]> {
+  return request<string[]>('/subjects/knowledge-suggestions')
+}
+
 export async function listSubjects(): Promise<Subject[]> {
   return request<be.Subject[]>('/subjects')
 }
@@ -482,9 +486,12 @@ export async function resolveDomainSupersessionSuggestion(
 // ki-approval-gate (review screen) additions below.
 
 export async function listPendingKnowledgeBitsForReview(
-  options: { attention?: boolean } = {},
+  options: { attention?: boolean; newest?: boolean } = {},
 ): Promise<be.PendingReviewListWithTotal<be.PendingKnowledgeSourceForReview>> {
-  const query = options.attention ? 'attention=1&includeTotal=1' : 'includeTotal=1'
+  const query = new URLSearchParams({ includeTotal: '1' })
+
+  if (options.attention) query.set('attention', '1')
+  if (options.newest) query.set('order', 'newest')
   const body = await request<unknown>(`/knowledge-bits/pending-review?${query}`)
   const parsed = pendingReviewListWithTotalResponse.parse(body)
 
@@ -515,6 +522,13 @@ export async function undoTriageKnowledgeBit(
   return request<{ ok: true }>(`/knowledge-bits/${bitId}/triage/undo`, {
     method: 'POST',
     body: { restoreVariantIds },
+  })
+}
+
+export async function approveAllPendingKnowledgeBits(): Promise<be.BulkApproveKnowledgeBitsResponse> {
+  return request<be.BulkApproveKnowledgeBitsResponse>('/knowledge-bits/approvals', {
+    method: 'POST',
+    body: { allPending: true },
   })
 }
 
@@ -791,10 +805,11 @@ export async function createKnowledgeSource(
   force?: boolean,
   targetPhrases?: string[],
   highlights?: { start: number; end: number }[],
+  sourceMode?: "imported",
 ): Promise<KnowledgeSource> {
   return request<KnowledgeSource>('/knowledge-sources', {
     method: 'POST',
-    body: { text, subjectId, modelId, force, targetPhrases, highlights },
+    body: { text, subjectId, modelId, force, targetPhrases, highlights, sourceMode },
   })
 }
 
@@ -804,10 +819,11 @@ export async function createKnowledgeSources(
   modelId?: string,
   force?: boolean,
   targetPhrases?: string[],
+  sourceMode?: "imported",
 ): Promise<KnowledgeSource[]> {
   return request<KnowledgeSource[]>('/knowledge-sources', {
     method: 'POST',
-    body: { texts, subjectId, modelId, force, targetPhrases },
+    body: { texts, subjectId, modelId, force, targetPhrases, sourceMode },
   })
 }
 

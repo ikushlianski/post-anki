@@ -43,7 +43,8 @@ extension APIClient {
         limit: Int?,
         subjectId: String?,
         attention: Bool,
-        after: PendingReviewCursor? = nil
+        after: PendingReviewCursor? = nil,
+        newest: Bool = false
     ) async throws -> PendingReviewPage {
         var query = attention ? [URLQueryItem(name: "attention", value: "1")] : []
 
@@ -55,6 +56,8 @@ extension APIClient {
             query.append(URLQueryItem(name: "afterCreatedAt", value: after.createdAt))
             query.append(URLQueryItem(name: "afterId", value: after.id))
         }
+
+        if newest { query.append(URLQueryItem(name: "order", value: "newest")) }
 
         query.append(URLQueryItem(name: "includeTotal", value: "1"))
 

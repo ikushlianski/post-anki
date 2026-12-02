@@ -52,6 +52,17 @@ function subjectInput() {
 }
 
 describe('AddKnowledgeForm subject choice', () => {
+  it('should submit pasted author text with the imported policy', async () => {
+    mockedSource.mockResolvedValue({ id: 'ks_1' } as never)
+    window.localStorage.setItem(LAST_SUBJECT_STORAGE_KEY, 'sub_a')
+    render(<AddKnowledgeForm />)
+
+    fireEvent.click(screen.getByLabelText('This is text by another author'))
+    fireEvent.change(screen.getByTestId('knowledge-block-input-0'), { target: { value: 'An author explains the principle.' } })
+    fireEvent.click(screen.getByTestId('knowledge-submit-button'))
+    await waitFor(() => expect(mockedSource).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ sourceMode: 'imported' }) })))
+  })
+
   afterEach(() => {
     cleanup()
     window.localStorage.clear()

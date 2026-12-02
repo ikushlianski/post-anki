@@ -22,6 +22,7 @@ function rethrowRefusal(error: unknown): never {
 }
 
 export interface SubjectScopedText {
+  sourceMode?: "imported"
   text: string
   highlights?: { start: number; end: number }[]
   subjectId?: string | null
@@ -31,6 +32,7 @@ export interface SubjectScopedText {
 }
 
 export interface SubjectScopedTexts {
+  sourceMode?: "imported"
   texts: string[]
   subjectId?: string | null
   modelId?: string
@@ -48,10 +50,10 @@ export interface SubjectScopedUrl {
 
 export const createKnowledgeSource = createServerFn({ method: 'POST' })
   .inputValidator((data: SubjectScopedText) =>
-    z.object({ text: z.string().min(1), subjectId: subjectIdInput, modelId: modelIdInput, force: forceInput, targetPhrases: targetPhrasesInput, highlights: highlightsInput }).parse(data),
+    z.object({ text: z.string().min(1), subjectId: subjectIdInput, modelId: modelIdInput, force: forceInput, targetPhrases: targetPhrasesInput, highlights: highlightsInput, sourceMode: z.literal("imported").optional() }).parse(data),
   )
   .handler(({ data }) =>
-    api.createKnowledgeSource(data.text, data.subjectId ?? undefined, data.modelId, data.force, data.targetPhrases, data.highlights).catch(rethrowRefusal),
+    api.createKnowledgeSource(data.text, data.subjectId ?? undefined, data.modelId, data.force, data.targetPhrases, data.highlights, data.sourceMode).catch(rethrowRefusal),
   )
 
 export const createKnowledgeSources = createServerFn({ method: 'POST' })
@@ -59,6 +61,7 @@ export const createKnowledgeSources = createServerFn({ method: 'POST' })
     z
       .object({
         texts: z.array(z.string().min(1)).min(1),
+        sourceMode: z.literal("imported").optional(),
         subjectId: subjectIdInput,
         modelId: modelIdInput,
         force: forceInput,
@@ -67,7 +70,7 @@ export const createKnowledgeSources = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(({ data }) =>
-    api.createKnowledgeSources(data.texts, data.subjectId ?? undefined, data.modelId, data.force, data.targetPhrases).catch(rethrowRefusal),
+    api.createKnowledgeSources(data.texts, data.subjectId ?? undefined, data.modelId, data.force, data.targetPhrases, data.sourceMode).catch(rethrowRefusal),
   )
 
 export const createKnowledgeSourceFromUrl = createServerFn({ method: 'POST' })

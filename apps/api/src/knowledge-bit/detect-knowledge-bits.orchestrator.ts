@@ -16,14 +16,14 @@ import {
 } from "./knowledge-bit.repo.js";
 import { markKnowledgeSourceItemCapReached } from "./knowledge-source-item-cap.repo.js";
 import { markKnowledgeSourceNothingExtracted } from "./knowledge-source-nothing-extracted.repo.js";
-import { loadLearningIntentSafely, resolveKnowledgeBitLearningIntent } from "./knowledge-bit-learning-intent.js";
+import { loadLearningContextSafely } from "./knowledge-bit-learning-intent.js";
 import { resolveIsEnglishSubject, resolveSubjectKind } from "../subject/subject-kind.js";
 import { getKnowledgeItemModelId } from "../admin-settings/admin-settings.repo.js";
 import { loadFusionModelIds, resolveFusionModelIds } from "./knowledge-bit-fusion-settings.js";
 import { loadHighlights, loadIsAnkiImport, loadTargetPhrases, loadKnowledgeSourceKind } from "./knowledge-source-kind.repo.js";
 import { resolveDetailLevel } from "../subject/subject-learning-settings.js";
 import { loadDetailLevelSafely } from "./knowledge-bit-detail-level.js";
-import { chunkSourceTextWithOffsets, SOURCE_CHUNK_MAX_CHARS } from "./knowledge-bit-source-chunking.js";
+import { chunkSourceTextWithOffsets, maxSourceUnits, SOURCE_CHUNK_MAX_CHARS } from "./knowledge-bit-source-chunking.js";
 import { planFocusedChunks } from "./knowledge-bit-focus.js";
 import { normalizeStatement } from "./knowledge-bit-source-item-validation.js";
 import { getSourceInsertState, insertSourceItemsForChunk } from "./knowledge-bit-source-items.repo.js";
@@ -72,7 +72,6 @@ export function defaultGenerateItemsDeps(): GenerateItemsDeps {
       buildReviewerFeedbackBlock(await loadRecentFeedbackForExtraction(subjectId)),
     loadStyleNotesBlock,
     loadKnownCards: resolveKnownCardsBlock,
-    loadLearningIntent: resolveKnowledgeBitLearningIntent,
     loadSubjectKind: resolveSubjectKind,
     loadIsEnglishSubject: resolveIsEnglishSubject,
     loadSourceKind: loadKnowledgeSourceKind,
@@ -171,7 +170,7 @@ export async function generateItemsForSource(
   const modelId = chooseModelId(requestedOptions.modelId ?? source.extractionModelId, source.id);
   const feedbackBlock = await loadFeedbackBlockSafely(source, deps);
   const styleNotesBlock = await loadStyleNotesBlockSafely(source, deps);
-  const learningIntent = await loadLearningIntentSafely(source.subjectId, source.id, deps.loadLearningIntent);
+  const learningContext = await loadLearningContextSafely(source.subjectId, source.id, deps.loadLearningIntent);
   const subjectKind = await (deps.loadSubjectKind ?? resolveSubjectKind)(source.subjectId);
   const englishSubject = await (deps.loadIsEnglishSubject ?? resolveIsEnglishSubject)(source.subjectId);
   const sourceKind = await loadOptionalSafely(source.id, "knowledge_source_kind_load_failed", deps.loadSourceKind);
@@ -189,7 +188,7 @@ export async function generateItemsForSource(
       ? []
       : await resolveFusionModelIds(deps.loadFusionModelIds, source.id);
   const options: WriteOptions = {
-    learningIntent,
+    ...learningContext,
     subjectKind,
     ...(sourceKind ? { sourceKind } : {}),
     ...(englishSubject ? { englishSubject } : {}),
@@ -224,7 +223,7 @@ export async function generateItemsForSource(
     capped: false,
     gapByChunk: new Map(),
   };
-  const chunks = planFocusedChunks(chunkSourceTextWithOffsets(rawText, CHUNK_MAX_CHARS), highlights);
+  const chunks = planFocusedChunks(chunkSourceTextWithOffsets(rawText, CHUNK_MAX_CHARS, maxSourceUnits(sourceKind)), highlights);
 
   const outcomes = await mapWithConcurrency(chunks, CHUNK_CONCURRENCY, ({ chunk, index, focus }) =>
     processChunk(chunk, index, {

@@ -1,6 +1,6 @@
 import { DURABLE_CHUNK_DEADLINE_MS } from "./durable-extraction.config.js";
 import { importEnrichBudget } from "./knowledge-bit-import-enrichment.js";
-import { chunkSourceText } from "./knowledge-bit-source-chunking.js";
+import { chunkSourceText, maxSourceUnits } from "./knowledge-bit-source-chunking.js";
 import { isClozeShaped, loadSourceText, planChunk } from "./durable-extraction.chunk-plan.js";
 import {
   CHUNK_MAX_CHARS,
@@ -24,7 +24,7 @@ import {
 } from "./knowledge-bit-source-item-validation.js";
 import { firstGapText, openAskAiChatSafely, replyAskAiChatSafely } from "./ask-ai-extraction.js";
 import { selectFlaggedLessons } from "./knowledge-bit-flagged-lesson.js";
-import { loadLearningIntentSafely } from "./knowledge-bit-learning-intent.js";
+import { loadLearningContextSafely } from "./knowledge-bit-learning-intent.js";
 import { loadDetailLevelSafely } from "./knowledge-bit-detail-level.js";
 import { resolveFusionModelIds } from "./knowledge-bit-fusion-settings.js";
 import { resolveIsEnglishSubject, resolveSubjectKind } from "../subject/subject-kind.js";
@@ -94,10 +94,11 @@ export async function planStep(snapshot: DurableSourceSnapshot, deps: DurableSte
   }
 
   const insertState = await deps.getInsertState(snapshot.id);
+  const maxUnits = maxSourceUnits(await deps.loadSourceKind?.(snapshot.id));
 
   return {
     status: "ready",
-    chunkCount: chunkSourceText(rawText, CHUNK_MAX_CHARS).length,
+    chunkCount: chunkSourceText(rawText, CHUNK_MAX_CHARS, maxUnits).length,
     firstOrdinal: insertState.nextOrdinal,
   };
 }
@@ -118,7 +119,7 @@ async function writeOptionsFor(
   const feedbackBlock = await loadFeedbackBlockSafely(asPending(snapshot), deps);
   const styleNotesBlock = await loadStyleNotesBlockSafely(asPending(snapshot), deps);
 
-  const learningIntent = await loadLearningIntentSafely(snapshot.subjectId, snapshot.id, deps.loadLearningIntent);
+  const learningContext = await loadLearningContextSafely(snapshot.subjectId, snapshot.id, deps.loadLearningIntent);
 
   const subjectKind = await (deps.loadSubjectKind ?? resolveSubjectKind)(snapshot.subjectId);
 
@@ -138,7 +139,7 @@ async function writeOptionsFor(
     : await resolveFusionModelIds(deps.loadFusionModelIds, snapshot.id);
 
   return {
-    learningIntent,
+    ...learningContext,
     subjectKind,
     ...(sourceKind ? { sourceKind } : {}),
     ...(englishSubject ? { englishSubject } : {}),

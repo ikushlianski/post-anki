@@ -364,6 +364,14 @@ describe("handleListPendingKnowledgeBitsForReview", () => {
     expect(res.body).toEqual([{ knowledgeSourceId: "ksrc_1", sourceText: "Prose.", bits: [] }]);
   });
 
+  it("should request the newest pending items before limiting the result", async () => {
+    listPendingKnowledgeBitsForReview.mockResolvedValue([]);
+
+    await handleListPendingKnowledgeBitsForReview(fakeRes(), "?order=newest&limit=20");
+
+    expect(listPendingKnowledgeBitsForReview).toHaveBeenCalledWith(20, undefined, undefined, undefined, true);
+  });
+
   it("should limit the list to the subject the learner chose", async () => {
     listPendingKnowledgeBitsForReview.mockResolvedValue([]);
 

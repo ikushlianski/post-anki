@@ -5,6 +5,7 @@ struct AccountScreen: View {
     @State private var model = SignInGateModel()
     @State private var hasToken = TokenStore.read() != nil
     @State private var confirmingSignOut = false
+    @State private var gamification: GamificationProfile?
 
     var body: some View {
         Form {
@@ -14,6 +15,14 @@ struct AccountScreen: View {
                         .foregroundStyle(.secondary)
 
                     Button("Sign out", role: .destructive) { confirmingSignOut = true }
+                }
+
+                if let gamification {
+                    Section("Activity points") {
+                        LabeledContent("Points today", value: gamification.todayPoints.formatted())
+                        LabeledContent("Total points", value: gamification.player.totalPoints.formatted())
+                        LabeledContent("Level", value: gamification.player.level.formatted())
+                    }
                 }
             } else {
                 Section("Sign in to Post Anki") {
@@ -46,6 +55,13 @@ struct AccountScreen: View {
         .formStyle(.grouped)
         #endif
         .navigationTitle("Account")
+        .task(id: hasToken) {
+            gamification = nil
+            if hasToken {
+                let profile = try? await APIClient.gamificationProfile()
+                if !Task.isCancelled { gamification = profile }
+            }
+        }
         .confirmationDialog("Sign out of this device?", isPresented: $confirmingSignOut) {
             Button("Sign out", role: .destructive) { Task { await signOut() } }
         }

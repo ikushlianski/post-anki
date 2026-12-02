@@ -15,9 +15,10 @@ struct PendingReviewScreen: View {
     @State var retries: AttentionRetryCoordinator
     @State var subjects = TriageSubjectsModel()
     @State var macTriageStarted = false
+    @State var finishedSubjectId: String?
+    @State var finishedSubjectOrder: [String] = []
 
     private let onDone: (() -> Void)?
-    let onTriageFinished: (() -> Void)?
 
     private static var windowsInbox: Bool {
         #if os(macOS)
@@ -27,9 +28,8 @@ struct PendingReviewScreen: View {
         #endif
     }
 
-    init(onDone: (() -> Void)? = nil, onTriageFinished: (() -> Void)? = nil) {
+    init(onDone: (() -> Void)? = nil) {
         self.onDone = onDone
-        self.onTriageFinished = onTriageFinished
 
         let list = PendingReviewListModel(windowed: PendingReviewScreen.windowsInbox)
 
@@ -145,8 +145,7 @@ struct PendingReviewScreen: View {
         .onChange(of: triage.current == nil) { wasEmpty, isEmpty in
             guard isMac, macTriageStarted, !wasEmpty, isEmpty else { return }
 
-            leaveMacTriage()
-            onTriageFinished?()
+            leaveMacTriage(completed: true)
         }
         .onChange(of: layout) { _, newLayout in
             guard isMac, macTriageStarted else { return }
@@ -171,7 +170,10 @@ struct PendingReviewScreen: View {
                 session: session,
                 editingBit: $editingBit,
                 onClose: { focusOpen = false },
-                onFinished: { focusOpen = false; onTriageFinished?() }
+                onFinished: { subjectId in
+                    rememberFinishedSubject(subjectId)
+                    focusOpen = false
+                }
             )
             .navigationTitle("Triage")
             .navigationBarTitleDisplayMode(.inline)

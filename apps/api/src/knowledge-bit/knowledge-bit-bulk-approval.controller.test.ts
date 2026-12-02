@@ -3,6 +3,7 @@ import type http from "node:http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const approveKnowledgeBitsBulk = vi.fn();
+const approveAllPendingKnowledgeBits = vi.fn();
 const countPendingKnowledgeBits = vi.fn();
 const countSourcesNeedingAttention = vi.fn();
 const countInboxKnowledgeBits = vi.fn();
@@ -16,6 +17,7 @@ vi.mock("./knowledge-bit-approval-embedding.orchestrator.js", () => ({
 
 vi.mock("./knowledge-bit-bulk-approval.repo.js", () => ({
   approveKnowledgeBitsBulk: (...args: unknown[]) => approveKnowledgeBitsBulk(...args),
+  approveAllPendingKnowledgeBits: (...args: unknown[]) => approveAllPendingKnowledgeBits(...args),
   countPendingKnowledgeBits: (...args: unknown[]) => countPendingKnowledgeBits(...args),
 }));
 
@@ -76,6 +78,17 @@ describe("handleBulkApproveKnowledgeBits", () => {
     expect(embedApprovedKnowledgeBits).toHaveBeenCalledWith(["kb_1"]);
     expect(res.status).toBe(200);
     expect(res.body).toEqual(result);
+  });
+
+  it("should approve all pending items when explicitly requested", async () => {
+    approveAllPendingKnowledgeBits.mockResolvedValue({ approved: ["kb_1"], skipped: [] });
+    const res = fakeRes();
+
+    await handleBulkApproveKnowledgeBits(fakeReq({ allPending: true }), res);
+
+    expect(approveAllPendingKnowledgeBits).toHaveBeenCalledOnce();
+    expect(embedApprovedKnowledgeBits).toHaveBeenCalledWith(["kb_1"]);
+    expect(res.status).toBe(200);
   });
 
   it("should reject an empty id list without touching the repo", async () => {

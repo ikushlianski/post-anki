@@ -45,6 +45,20 @@ export function isQuoteInSource(quote: string, sourceText: string): boolean {
   );
 }
 
+export function repairSourceQuote(quote: string, sourceText: string): string {
+  const trimmed = quote.trim();
+
+  if (!trimmed.endsWith(".") || isQuoteInSource(trimmed, sourceText)) {
+    return trimmed;
+  }
+
+  const withoutPeriod = trimmed.slice(0, -1);
+  const needle = normalizeForQuoteMatch(withoutPeriod);
+  const matchesLineEnding = sourceText.split("\n").some((line) => normalizeForQuoteMatch(line).endsWith(needle));
+
+  return needle && matchesLineEnding && isQuoteInSource(withoutPeriod, sourceText) ? withoutPeriod : trimmed;
+}
+
 export function normalizeStatement(statement: string): string {
   return normalizeForQuoteMatch(statement);
 }

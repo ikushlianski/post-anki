@@ -4,14 +4,14 @@ import CoreGraphics
 
 struct ZoomFontTests {
     @Test func shouldKeepTheSystemPointSizeAtActualSize() {
-        #expect(ZoomFont.body.pointSize(scale: 1.0) == 13)
-        #expect(ZoomFont.caption.pointSize(scale: 1.0) == 11)
+        #expect(ZoomFont.body.pointSize(scale: 1.0) == 16)
+        #expect(ZoomFont.caption.pointSize(scale: 1.0) == 14)
     }
 
     @Test func shouldMakeEveryTextStyleProportionallyLargerWhenZoomedIn() {
-        #expect(ZoomFont.body.pointSize(scale: 2.0) == 26)
+        #expect(ZoomFont.body.pointSize(scale: 2.0) == 32)
         #expect(ZoomFont.largeTitle.pointSize(scale: 1.5) == 39)
-        #expect(ZoomFont.caption.pointSize(scale: 3.0) == 33)
+        #expect(ZoomFont.caption.pointSize(scale: 3.0) == 42)
     }
 
     @Test func shouldShrinkTextWhenZoomedOut() {

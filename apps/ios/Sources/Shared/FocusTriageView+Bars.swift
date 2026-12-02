@@ -99,7 +99,7 @@ extension FocusTriageView {
 
     func finishTapped() async {
         if session.isOpen {
-            await leaveToReview()
+            await finishAndReturnToInbox()
         } else {
             closeWithoutSession()
         }

@@ -29,7 +29,7 @@ struct HomeView: View {
     private var tabs: some View {
         TabView(selection: $selectedTab) {
             if PendingReviewCountStore.shared.showsTriage {
-                KnowledgeInboxScreen(onTriageFinished: { selectedTab = .review })
+                KnowledgeInboxScreen()
                     .tabItem { Label("Triage", systemImage: "tray.full") }
                     .badge(PendingReviewCountStore.shared.badgeCount)
                     .tag(HomeTab.triage)

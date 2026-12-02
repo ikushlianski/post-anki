@@ -9,6 +9,7 @@ struct TriageEntrySection: View {
     let isStarting: Bool
     let startError: String?
     let onResume: () -> Void
+    let onReviewChanged: () async -> Void
     let onPick: (String?) -> Void
 
     private var resumeTitle: String {
@@ -37,6 +38,7 @@ struct TriageEntrySection: View {
             isStarting: isStarting,
             startError: startError,
             showsTriageAll: false,
+            onReviewChanged: onReviewChanged,
             onPick: { onPick($0) },
             onTriageAll: { onPick(nil) }
         )

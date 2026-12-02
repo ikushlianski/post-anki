@@ -22,6 +22,7 @@ final class IngestionDictationScreenModel {
 
     let subjectPicker: AddKnowledgeSubjectPickerModel
     let fileImport = TextFileImportModel()
+    var isImportedText = false
     var isPhrasesExpanded = false
     var canAddAnyway = false
 
@@ -151,7 +152,8 @@ final class IngestionDictationScreenModel {
                     subjectId: sentSubjectId,
                     force: force,
                     targetPhrases: phrases.isEmpty ? nil : phrases,
-                    highlights: sentHighlights.isEmpty ? nil : sentHighlights
+                    highlights: sentHighlights.isEmpty ? nil : sentHighlights,
+                    sourceMode: isImportedText ? "imported" : nil
                 )
 
                 lastCreatedId = created.id

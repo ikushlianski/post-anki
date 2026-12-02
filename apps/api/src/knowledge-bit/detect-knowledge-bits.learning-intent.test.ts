@@ -7,6 +7,7 @@ vi.mock("../shared/log.js", () => ({
 import { generateItemsForSource, type GenerateItemsDeps } from "./detect-knowledge-bits.orchestrator.js";
 import { chunkStep, type DurableSourceSnapshot, type DurableStepDeps } from "./durable-extraction.steps.js";
 import { DEFAULT_LEARNING_INTENT } from "./knowledge-bit-learning-intent.js";
+import * as subjectLearning from "../subject/subject-learning-intent.js";
 import type { LessonDraft } from "./knowledge-bit-source-item-validation.js";
 import { RU_EXAMPLE_ITEMS, RU_SOURCE_TEXT } from "./knowledge-bit-source-items.test-mocks.js";
 import type { PendingKnowledgeSource } from "./knowledge-bit.repo.js";
@@ -35,6 +36,28 @@ function buildDeps(overrides: Partial<GenerateItemsDeps> = {}): GenerateItemsDep
 }
 
 describe("learning intent in the extraction pipeline", () => {
+  it("should give both extraction paths the actual subsubject even when a chunk has no domain cues", async () => {
+    const subjectPath = "Business › Sales › B2B sales";
+    const load = vi.spyOn(subjectLearning, "resolveSubjectLearningContext")
+      .mockResolvedValue({ learningIntent: DEFAULT_LEARNING_INTENT, subjectPath });
+    const deps = buildDeps();
+    const snapshot = { ...PENDING, claimedAt: PENDING.claimedAt.toISOString() };
+
+    try {
+      await generateItemsForSource(PENDING, {}, deps);
+      await chunkStep(snapshot, 0, {
+        ...deps,
+        claimOrLoad: vi.fn(),
+        loadRawText: vi.fn().mockResolvedValue(RU_SOURCE_TEXT),
+      });
+
+      expect(load.mock.calls).toEqual([[PENDING.subjectId], [PENDING.subjectId]]);
+      expect(vi.mocked(deps.writeItems).mock.calls.map(([, options]) => options.subjectPath)).toEqual([subjectPath, subjectPath]);
+    } finally {
+      load.mockRestore();
+    }
+  });
+
   it("should judge a pasted source by the learning intent of its subject, loaded once for the whole source", async () => {
     const loadLearningIntent = vi.fn().mockResolvedValue("Learn sales principles.");
     const deps = buildDeps({ loadLearningIntent });

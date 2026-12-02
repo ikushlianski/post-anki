@@ -12,6 +12,7 @@ struct AddKnowledgeSourceInput: Encodable, Sendable {
     let force: Bool?
     let targetPhrases: [String]?
     let highlights: [KnowledgeHighlight]?
+    let sourceMode: String?
 }
 
 extension APIClient {
@@ -20,7 +21,8 @@ extension APIClient {
         subjectId: String? = nil,
         force: Bool = false,
         targetPhrases: [String]? = nil,
-        highlights: [KnowledgeHighlight]? = nil
+        highlights: [KnowledgeHighlight]? = nil,
+        sourceMode: String? = nil
     ) async throws -> CreateKnowledgeSourceResult {
         var text: String?
         var url: String?
@@ -33,7 +35,7 @@ extension APIClient {
         return try await request(
             "/knowledge-sources",
             method: "POST",
-            body: AddKnowledgeSourceInput(text: text, url: url, subjectId: subjectId, force: force ? true : nil, targetPhrases: targetPhrases, highlights: highlights)
+            body: AddKnowledgeSourceInput(text: text, url: url, subjectId: subjectId, force: force ? true : nil, targetPhrases: targetPhrases, highlights: highlights, sourceMode: text == nil ? nil : sourceMode)
         )
     }
 }

@@ -30,6 +30,7 @@ const PROMPT_TAG_NAMES = [
   "focus",
   "excerpt",
   "cards",
+  "draft_cards",
   "known_cards",
   "known_card",
   "note",

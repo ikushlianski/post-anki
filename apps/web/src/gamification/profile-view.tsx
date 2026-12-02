@@ -45,7 +45,7 @@ export function ProfileView({ profile }: { profile: GamificationProfile }) {
         </div>
         <p className="text-xs text-neutral-500">
           {player.totalPoints === 0
-            ? 'You are at the start. Points and badges show up as you review.'
+            ? 'Earn points by triaging cards, finishing learning sessions, or reviewing.'
             : `${remaining} points to level ${player.level + 1}`}
         </p>
       </section>

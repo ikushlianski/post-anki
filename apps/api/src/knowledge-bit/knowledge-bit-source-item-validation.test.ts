@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { repairSourceQuote } from "./knowledge-bit-source-quote.js";
 import {
   isQuoteInSource,
   selectNewItems,
@@ -45,7 +46,25 @@ describe("isQuoteInSource", () => {
   });
 });
 
+describe("repairSourceQuote", () => {
+  it("should recover an unpunctuated note line without accepting an altered quotation", () => {
+    const source = "Record customer objections\n\nReview the notes each Friday.";
+
+    expect(repairSourceQuote("Record customer objections.", source)).toBe("Record customer objections");
+    expect(repairSourceQuote("Record customer.", source)).toBe("Record customer.");
+    expect(repairSourceQuote("Record customer orders.", source)).toBe("Record customer orders.");
+    expect(repairSourceQuote("Review the notes each Friday.", source)).toBe("Review the notes each Friday.");
+  });
+});
+
 describe("validateSourceItem", () => {
+  it("should discard unsafe AI context while preserving the source-backed card", () => {
+    const result = validateSourceItem(item({ context: "AI context: https://evil.example/login" }), RU_SOURCE);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.item.context).toBeUndefined();
+  });
+
   it("should reject an item that carries a link the source never contained", () => {
     expect(
       validateSourceItem(item({ answer: "Смотрите https://evil.example/login для подробностей" }), RU_SOURCE),

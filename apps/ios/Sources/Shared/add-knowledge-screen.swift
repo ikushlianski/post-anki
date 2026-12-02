@@ -27,6 +27,9 @@ struct IngestionDictationScreen: View {
 
                 AddKnowledgePiecesSection(model: model)
 
+                Toggle("This is text by another author", isOn: $model.isImportedText)
+                    .disabled(model.isSubmitting)
+
                 if model.showsSubjectPicker {
                     AddKnowledgeSubjectPicker(model: model.subjectPicker)
                 }

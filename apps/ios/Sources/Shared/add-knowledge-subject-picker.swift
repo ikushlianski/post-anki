@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 final class AddKnowledgeSubjectPickerModel {
     var subjects: [Subject] = []
+    var suggestedSubjectIds: [String] = []
     var selectedId: String? {
         didSet { lastSubject?.save(selectedId) }
     }
@@ -64,7 +65,9 @@ final class AddKnowledgeSubjectPickerModel {
         guard !isPreloaded else { return }
 
         do {
+            async let suggestions = try? APIClient.listKnowledgeSubjectSuggestions()
             subjects = try await APIClient.listSubjects()
+            suggestedSubjectIds = await suggestions ?? []
             loadFailed = false
 
             if let selectedId, !subjects.contains(where: { $0.id == selectedId }) {
@@ -109,6 +112,24 @@ struct AddKnowledgeSubjectPicker: View {
             .buttonStyle(.plain)
             .disabled(!canExpand)
             .accessibilityIdentifier("add-knowledge-subject")
+
+            if !model.suggestedSubjectIds.isEmpty {
+                Text("Suggested subjects")
+                    .foregroundStyle(.secondary)
+                ForEach(model.suggestedSubjectIds, id: \.self) { id in
+                    if let label = SubjectTreePath.label(for: id, in: model.tree) {
+                        Button { model.selectedId = id } label: {
+                            HStack {
+                                Text(label.replacingOccurrences(of: SubjectTreePath.separator, with: " › "))
+                                Spacer()
+                                if model.selectedId == id { Image(systemName: "checkmark") }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
 
             if model.isExpanded && canExpand {
                 Divider()

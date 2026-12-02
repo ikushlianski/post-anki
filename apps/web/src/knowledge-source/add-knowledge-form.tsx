@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { buildSubjectPathLabel } from '@post-anki/core'
@@ -15,6 +15,7 @@ import { emptyBlock, failedBlocksMessage, hasInvalidLink, remapByPosition } from
 import type { Block, BlockType } from './knowledge-form-blocks'
 import { KnowledgeBlockList } from './knowledge-block-list'
 import { AddKnowledgeNewSubject } from './add-knowledge-new-subject'
+import { listKnowledgeSubjectSuggestions } from './subject-suggestions.api'
 import { createProposedSubject } from './create-proposed-subject'
 import { SubjectCheckPanel, UnfiledNotice } from './subject-check-panel'
 import { useSubjectCheck } from './use-subject-check'
@@ -38,6 +39,7 @@ export function AddKnowledgeForm({ initialSubjectId }: { initialSubjectId?: stri
   const [blocks, setBlocks] = useState<Block[]>([emptyBlock()])
   useKnowledgeDraft(blocks, setBlocks)
   const [busy, setBusy] = useState(false)
+  const [isImportedText, setIsImportedText] = useState(false)
   const [highlightShortcut, setHighlightShortcut] = useState(readHighlightShortcut)
   const [error, setError] = useState<string | null>(null)
   const [blockReasons, setBlockReasons] = useState<Record<number, string>>({})
@@ -47,6 +49,12 @@ export function AddKnowledgeForm({ initialSubjectId }: { initialSubjectId?: stri
   const progress = useAddedNoteProgress()
   const subjectFieldRef = useRef<HTMLDivElement>(null)
   const [subjectId, setSubjectIdState] = useState(() => initialSubjectId ?? readLastSubjectId())
+  const [suggestedSubjectIds, setSuggestedSubjectIds] = useState<string[]>([])
+  useEffect(() => {
+    let active = true
+    listKnowledgeSubjectSuggestions().then((ids) => { if (active) setSuggestedSubjectIds(ids) }).catch(() => {})
+    return () => { active = false }
+  }, [])
   const [createdSubjects, setCreatedSubjects] = useState<Subject[]>([])
   const [modelId, setModelId] = useState<KnowledgeItemModelId | ''>('')
   const subjectsQuery = useLiveQuery((q) => q.from({ subject: subjectsCollection }), [])
@@ -211,6 +219,7 @@ export function AddKnowledgeForm({ initialSubjectId }: { initialSubjectId?: stri
     const { createdCount, truncatedCount, added, failedReasons, duplicates: earlier } = await submitKnowledgeBlocks(blocksToSend, {
       subjectId: options.subjectId ?? (selectedSubjectId || undefined),
       modelId: modelId || undefined,
+      ...(isImportedText ? { sourceMode: "imported" as const } : {}),
     })
 
     if (createdCount > 0) {
@@ -260,6 +269,15 @@ export function AddKnowledgeForm({ initialSubjectId }: { initialSubjectId?: stri
             testId="knowledge-subject-select"
             placeholder="Subject — none, type to search"
           />
+          {suggestedSubjectIds.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Suggested subjects">
+              <span className="text-sm text-muted-foreground">Suggested subjects:</span>
+              {suggestedSubjectIds.flatMap((id) => {
+                const option = subjectOptions.find((item) => item.id === id)
+                return option ? [<button key={id} type="button" disabled={busy} aria-pressed={selectedSubjectId === id} onClick={() => setSubjectId(id)} className="rounded-md border px-2 py-1 text-sm">{option.label}</button>] : []
+              })}
+            </div>
+          )}
           <AddKnowledgeNewSubject options={subjectOptions} disabled={busy} onCreated={onSubjectCreated} />
         </div>
 
@@ -272,6 +290,8 @@ export function AddKnowledgeForm({ initialSubjectId }: { initialSubjectId?: stri
           disabled={busy}
         />
       </div>
+
+      <label className="flex items-center gap-2"><input type="checkbox" checked={isImportedText} disabled={busy} onChange={(event) => setIsImportedText(event.target.checked)} /> This is text by another author</label>
 
       <KnowledgeBlockList
         blocks={blocks}

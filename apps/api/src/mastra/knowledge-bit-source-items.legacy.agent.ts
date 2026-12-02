@@ -13,6 +13,7 @@ import {
 } from "../knowledge-bit/knowledge-bit-source-item-validation.js";
 import { buildSourceLanguageLine } from "../knowledge-bit/knowledge-bit-source-language.js";
 import { escapePromptTags } from "../shared/untrusted-prompt-text.js";
+import { SUBJECT_QUESTION_RULE, subjectPathLines } from "./knowledge-bit-source-policy.js";
 
 export const SOURCE_ITEMS_MAX_PER_CHUNK = 8;
 const SOURCE_ITEM_FIELD_MAX_CHARS = 2000;
@@ -109,6 +110,7 @@ export function buildKnowledgeBitSourceItemsPrompt(
   styleNotesBlock = "",
   targetPhrases: readonly string[] = [],
   knownCardsBlock = "",
+  subjectPath?: string,
 ): string {
   const languageLine = buildSourceLanguageLine(chunk);
   const lines = strictLanguage
@@ -132,7 +134,9 @@ export function buildKnowledgeBitSourceItemsPrompt(
         ]
       : [];
 
-  return [...lines, ...feedbackLines, ...knownLines, ...styleLines, ...accentLines, "<source>", escapeSourceText(chunk), "</source>"].join("\n");
+  const subjectLines = subjectPath ? [SUBJECT_QUESTION_RULE, ...subjectPathLines(subjectPath)] : [];
+
+  return [...lines, ...feedbackLines, ...knownLines, ...styleLines, ...accentLines, ...subjectLines, "<source>", escapeSourceText(chunk), "</source>"].join("\n");
 }
 
 export const knowledgeBitSourceItemsResultSchema = z.object({
@@ -170,6 +174,7 @@ export interface RunLegacyKnowledgeBitSourceItemsOptions {
   styleNotesBlock?: string;
   targetPhrases?: string[];
   knownCardsBlock?: string;
+  subjectPath?: string;
   abortSignal?: AbortSignal;
   retryRateLimit?: boolean;
   onUsage?: (usage: ReportedUsage) => void;
@@ -187,6 +192,7 @@ export async function runLegacyKnowledgeBitSourceItems(
     options.styleNotesBlock,
     options.targetPhrases,
     options.knownCardsBlock,
+    options.subjectPath,
   );
   const knowledgeItemModelId = options.modelId ?? (await getKnowledgeItemModelId());
   const requestContext = new RequestContext([["knowledgeItemModelId", knowledgeItemModelId]]);

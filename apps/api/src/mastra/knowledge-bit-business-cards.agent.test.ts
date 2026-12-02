@@ -153,13 +153,14 @@ describe("business card writer", () => {
     expect(prompt).not.toContain("{text}");
   });
 
-  it("should send a business subject to the card writer in one call and keep a verbatim card", async () => {
+  it("should review business cards against the source before keeping them", async () => {
     vi.mocked(generateWithRetry).mockClear();
+    generateMock.mockResolvedValueOnce(reply({ cards: [BASIC] }));
     generateMock.mockResolvedValueOnce(reply({ cards: [BASIC] }));
 
     const drafts = await runKnowledgeBitSourceItems(SOURCE, { subjectKind: "business" });
 
-    expect(vi.mocked(generateWithRetry).mock.calls.map((call) => call[2])).toEqual(["knowledgeBitBusinessCards"]);
+    expect(vi.mocked(generateWithRetry).mock.calls.map((call) => call[2])).toEqual(["knowledgeBitBusinessCards", "knowledgeBitBusinessCards"]);
     expect(drafts).toEqual([
       {
         statement: BASIC.back,
@@ -168,6 +169,24 @@ describe("business card writer", () => {
         cards: [{ kind: "basic", statement: BASIC.back, question: BASIC.front, answer: BASIC.back, quote: BASIC.source_quote }],
       },
     ]);
+  });
+
+  it("should use the review result and keep AI context separate from the answer", async () => {
+    generateMock.mockReset();
+    const corrected = { ...BASIC, front: "How does a price floor protect a business?", ai_context: "A price floor can protect unit margins." };
+    generateMock.mockResolvedValueOnce(reply({ cards: [BASIC] }));
+    generateMock.mockResolvedValueOnce(reply({ cards: [corrected] }));
+
+    const drafts = await runBusinessKnowledgeBitCards(SOURCE, { sourceKind: "prose" });
+
+    expect(drafts[0]?.cards[0]).toMatchObject({ question: corrected.front, answer: BASIC.back, context: `AI context: ${corrected.ai_context}` });
+    expect(generateMock.mock.calls[1]?.[0]).toContain("REVIEW PASS");
+  });
+
+  it("should select coverage policy by source provenance", () => {
+    expect(buildBusinessCardsPrompt(SOURCE, { sourceKind: "prose" })).toContain("PERSONAL NOTES");
+    expect(buildBusinessCardsPrompt(SOURCE, { sourceKind: "book-quote" })).toContain("IMPORTED AUTHOR TEXT");
+    expect(buildBusinessCardsPrompt(SOURCE, { sourceKind: "book-quote" })).not.toContain("at least one card for every substantive paragraph");
   });
 
   it("should drop a card whose quote is not word for word in the source", () => {
@@ -179,6 +198,7 @@ describe("business card writer", () => {
 
   it("should read cards from a reply wrapped in a json code fence", async () => {
     generateMock.mockResolvedValueOnce(reply({ cards: [BASIC] }, true));
+    generateMock.mockResolvedValueOnce(reply({ cards: [BASIC] }));
 
     const drafts = await runBusinessKnowledgeBitCards(SOURCE);
 
@@ -319,10 +339,11 @@ describe("business card writer", () => {
     generateMock.mockResolvedValueOnce({ text: "not json", usage: { inputTokens: 10, outputTokens: 1 } });
     generateMock.mockResolvedValueOnce({ ...reply({ cards: [BASIC] }), usage: { inputTokens: 10, outputTokens: 5 } });
 
+    generateMock.mockResolvedValueOnce({ ...reply({ cards: [BASIC] }), usage: { inputTokens: 5, outputTokens: 2 } });
     const drafts = await runBusinessKnowledgeBitCards(SOURCE, { onUsage });
 
     expect(drafts).toHaveLength(1);
-    expect(onUsage).toHaveBeenCalledWith({ inputTokens: 20, outputTokens: 6 });
+    expect(onUsage).toHaveBeenCalledWith({ inputTokens: 25, outputTokens: 8 });
   });
 
   it("should pass the learning intent into the prompt", () => {

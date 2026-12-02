@@ -10,6 +10,7 @@ export type RouteName =
   | "triggerBizEducationDistill"
   | "triggerNotionEnglishPhrases"
   | "triggerCardSynthesisMining"
+  | "listKnowledgeSubjectSuggestions"
   | "listSubjects"
   | "createSubject"
   | "createKnowledgeSource"

@@ -43,6 +43,18 @@ extension SmokeTests {
             #expect(!model.hasLoaded)
         }
 
+        @Test("should suggest the next pending topic in the previous inbox order after a group disappears")
+        func suggestsNextTopic() async {
+            let session = FakeServerSession(["/knowledge-bits/pending-review/subjects": .json(200, subjects)])
+            defer { session.end() }
+
+            let model = TriageSubjectsModel()
+            await model.load()
+
+            #expect(model.nextSubject(after: "finished", in: ["sub1", "finished", "sub2"])?.subjectId == "sub2")
+            #expect(model.nextSubject(after: "sub2", in: ["sub1", "sub2"])?.subjectId == "sub1")
+        }
+
         @Test("should triage only the chosen subject and everything when no subject is chosen")
         func filtersQueueBySubject() async {
             let session = FakeServerSession(["/knowledge-bits/pending-review": .json(200, pending())])

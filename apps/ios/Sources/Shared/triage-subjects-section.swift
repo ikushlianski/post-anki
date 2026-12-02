@@ -6,6 +6,7 @@ struct TriageSubjectsSection: View {
     var isStarting = false
     var startError: String?
     var showsTriageAll = true
+    var onReviewChanged: (() async -> Void)? = nil
     let onPick: (String) -> Void
     let onTriageAll: () -> Void
 
@@ -35,12 +36,23 @@ struct TriageSubjectsSection: View {
             }
 
             ForEach(model.rows) { row in
-                Button { onPick(row.subjectId) } label: {
-                    TriageSubjectRow(row: row)
+                HStack {
+                    Button { onPick(row.subjectId) } label: {
+                        TriageSubjectRow(row: row)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isStarting)
+                    .accessibilityLabel("\(row.path), \(TriageSubjectsText.pending(row.pendingCount))")
+
+                    if let onReviewChanged {
+                        NavigationLink {
+                            TriageSubjectListScreen(subjectId: row.subjectId, name: row.path, expectedCount: row.pendingCount, onChanged: onReviewChanged)
+                        } label: {
+                            Text("List").zoomFont(.headline)
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
-                .disabled(isStarting)
-                .accessibilityLabel("\(row.path), \(TriageSubjectsText.pending(row.pendingCount))")
+                .listRowSeparator(.hidden)
             }
         } header: {
             Text("Choose a subject to triage")
@@ -59,7 +71,7 @@ private struct TriageSubjectRow: View {
 
                 if row.path != row.name {
                     Text(row.path)
-                        .zoomFont(.caption)
+                        .zoomFont(.subheadline)
                         .foregroundStyle(.secondary)
                 }
             }

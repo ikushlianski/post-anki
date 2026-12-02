@@ -21,6 +21,17 @@ extension NetworkContracts {
             #expect(result.id == "src_1")
         }
 
+        @Test("should identify pasted author text while links use their own import path")
+        func sendsImportedMode() async throws {
+            RecordingStub.install(body: Data(#"{"id":"src_import"}"#.utf8))
+            _ = try await APIClient.addKnowledgeSource(content: .text("An author's idea"), sourceMode: "imported")
+            #expect(RecordingStub.last?.body?["sourceMode"] as? String == "imported")
+
+            RecordingStub.install(body: Data(#"{"id":"src_url"}"#.utf8))
+            _ = try await APIClient.addKnowledgeSource(content: .url("https://example.com/a"), sourceMode: "imported")
+            #expect(RecordingStub.last?.body?["sourceMode"] == nil)
+        }
+
         @Test("should send a link as url and never as text")
         func sendsLink() async throws {
             RecordingStub.install(body: Data(#"{"id":"src_2"}"#.utf8))

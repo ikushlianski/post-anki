@@ -1,24 +1,22 @@
 import { log } from "../shared/log.js";
-import { DEFAULT_LEARNING_INTENT, resolveLearningIntent } from "../subject/subject-learning-intent.js";
+import { DEFAULT_LEARNING_INTENT, resolveSubjectLearningContext, type SubjectLearningContext } from "../subject/subject-learning-intent.js";
 
 export { DEFAULT_LEARNING_INTENT };
 
 export type LearningIntentLoader = (subjectId: string | null) => Promise<string>;
 
-export const resolveKnowledgeBitLearningIntent: LearningIntentLoader = resolveLearningIntent;
-
-export async function loadLearningIntentSafely(
+export async function loadLearningContextSafely(
   subjectId: string | null,
   sourceId: string,
-  load: LearningIntentLoader = resolveKnowledgeBitLearningIntent,
-): Promise<string> {
+  load?: LearningIntentLoader,
+): Promise<SubjectLearningContext> {
   try {
-    const intent = (await load(subjectId)).trim();
+    const context = load ? { learningIntent: await load(subjectId) } : await resolveSubjectLearningContext(subjectId);
 
-    return intent || DEFAULT_LEARNING_INTENT;
+    return { ...context, learningIntent: context.learningIntent.trim() || DEFAULT_LEARNING_INTENT };
   } catch (err) {
     log.warn({ err, knowledgeSourceId: sourceId }, "knowledge_bit_learning_intent_load_failed");
 
-    return DEFAULT_LEARNING_INTENT;
+    return { learningIntent: DEFAULT_LEARNING_INTENT };
   }
 }

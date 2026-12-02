@@ -26,6 +26,7 @@ import {
 import {
   ApiError,
   approveKnowledgeBit,
+  approveAllPendingKnowledgeBits,
   bulkApproveKnowledgeBits,
   createManualKnowledgeItem,
   discardKnowledgeSource,
@@ -69,6 +70,11 @@ export const getPendingKnowledgeBitsWithTotalForReview = createServerFn({
     PendingReviewListWithTotal<PendingKnowledgeSourceForReview>
   > => listPendingKnowledgeBitsForReview({ attention: true }),
 );
+
+export const getNewestPendingKnowledgeBitsForReview = createServerFn({ method: "GET" })
+  .handler(async (): Promise<PendingReviewListWithTotal<PendingKnowledgeSourceForReview>> =>
+    listPendingKnowledgeBitsForReview({ newest: true }),
+  );
 
 const bitIdInput = z.object({ bitId: z.string().min(1) });
 
@@ -198,6 +204,9 @@ export const editKnowledgeBitForReview = createServerFn({ method: "POST" })
     ({ data }): Promise<{ ok: true }> =>
       editKnowledgeBit(data.bitId, data.body, data.background),
   );
+
+export const approveAllPendingForReview = createServerFn({ method: "POST" })
+  .handler(async (): Promise<BulkApproveKnowledgeBitsResponse> => approveAllPendingKnowledgeBits());
 
 export const bulkApproveKnowledgeBitsForReview = createServerFn({
   method: "POST",

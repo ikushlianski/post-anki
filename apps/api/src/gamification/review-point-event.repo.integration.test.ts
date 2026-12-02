@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { assertLocalDbTarget } from "../db/assert-local-db-target.js";
 import { closeDb, getDb } from "../db/client.js";
@@ -37,6 +38,7 @@ await migratePool.end();
 process.env.DATABASE_URL = DATABASE_URL;
 process.env.OPENROUTER_API_KEY ??= "unused-in-integration-test";
 const repo = await import("./review-point-event.repo.js");
+const { readActivityPoints } = await import("./activity-points.repo.js");
 
 afterAll(async () => {
   await closeDb();
@@ -70,6 +72,42 @@ function award(
 }
 
 describe("review point ledger (real Postgres)", () => {
+  it("should credit a review, one triage decision per card, and completed study on the same local day", async () => {
+    const db = getDb();
+    const at = "2026-05-01T22:30:00Z";
+    const day = { day: "2026-05-02", timeZone: "Europe/Minsk" };
+    const before = await readActivityPoints(db);
+
+    await award("activity-card", "activity-review", at);
+    await db.execute(sql`
+      insert into knowledge_bit_feedback (id, knowledge_source_id, knowledge_bit_id, verdict, statement, created_at)
+      values ('activity-approve', 'source', 'activity-card', 'approved', 'Fact', ${at}::timestamptz),
+             ('activity-duplicate', 'source', 'activity-card', 'approved', 'Fact', ${at}::timestamptz),
+             ('activity-undone', 'source', 'undone-card', 'pending', 'Fact', ${at}::timestamptz)
+    `);
+    await db.execute(sql`
+      insert into probe_sessions (id, scope, scope_id, mode, status, answered, total, completed_at)
+      values ('activity-study', 'subject', 'subject', 'practice', 'completed', 3, 3, ${at}::timestamptz),
+             ('activity-expired', 'subject', 'subject', 'exam', 'completed', 1, 3, ${at}::timestamptz)
+    `);
+    await db.execute(sql`
+      insert into socratic_sessions (id, topic_id, curriculum_id, status, completed_at)
+      values ('activity-socratic', 'topic', 'course', 'completed', ${at}::timestamptz),
+             ('activity-empty', 'topic', 'course', 'completed', ${at}::timestamptz)
+    `);
+    await db.execute(sql`
+      insert into socratic_turns (id, session_id, concept_label, "order", prompt, answer, answered_at)
+      values ('activity-turn', 'activity-socratic', 'Concept', 0, 'Question', 'Answer', ${at}::timestamptz)
+    `);
+
+    const scored = await readActivityPoints(db, day);
+    expect(scored.total - before.total).toBe(4);
+    expect(scored.today - (await repo.sumPointsForDay(day.day))).toBe(3);
+
+    await db.execute(sql`update knowledge_bit_feedback set verdict = 'pending' where knowledge_bit_id = 'activity-card'`);
+    expect((await readActivityPoints(db, day)).total).toBe(scored.total - 1);
+  });
+
   it("should count one award when the same review is awarded twice", async () => {
     const bit = `kb_${randomUUID()}`;
     const reviewId = `r_${randomUUID()}`;

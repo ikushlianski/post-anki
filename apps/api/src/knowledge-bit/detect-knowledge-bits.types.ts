@@ -12,6 +12,7 @@ export interface WriteOptions {
   knownCardsBlock?: string;
   styleNotesBlock?: string;
   learningIntent?: string;
+  subjectPath?: string;
   detailLevel?: DetailLevel;
   subjectKind?: SubjectKind;
   sourceKind?: string;

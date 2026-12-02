@@ -11,6 +11,7 @@ export interface AddSplitSourcesInput {
   subjectId: string | null;
   modelId: string | null;
   sourceUrl: string | null;
+  origin?: "imported-text";
   targetPhrases: string[] | undefined;
   force: boolean;
 }
@@ -54,6 +55,7 @@ export async function addSplitSources(input: AddSplitSourcesInput): Promise<AddS
       subjectId: input.subjectId,
       modelId: input.modelId,
       sourceUrl: input.sourceUrl,
+      ...(input.origin ? { origin: input.origin } : {}),
       targetPhrases: input.targetPhrases,
       importKeyBase,
     },

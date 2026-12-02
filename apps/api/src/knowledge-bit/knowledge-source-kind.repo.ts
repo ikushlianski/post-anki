@@ -3,14 +3,22 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../db/client.js";
 import { knowledgeSources } from "../db/schema.js";
 
+export function extractionSourceKind(row: { kind: string; sourceUrl: string | null; origin: string | null } | undefined): string {
+  if (row?.kind === "prose" && (row.sourceUrl || row.origin === "imported-text")) {
+    return "imported-prose";
+  }
+
+  return row?.kind ?? "prose";
+}
+
 export async function loadKnowledgeSourceKind(sourceId: string): Promise<string> {
   const [row] = await getDb()
-    .select({ kind: knowledgeSources.kind })
+    .select({ kind: knowledgeSources.kind, sourceUrl: knowledgeSources.sourceUrl, origin: knowledgeSources.origin })
     .from(knowledgeSources)
     .where(eq(knowledgeSources.id, sourceId))
     .limit(1);
 
-  return row?.kind ?? "prose";
+  return extractionSourceKind(row);
 }
 
 export const ANKI_IMPORT_KEY_PREFIX = "anki:";

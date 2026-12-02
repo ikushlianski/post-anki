@@ -2,9 +2,11 @@ import { useCallback, useRef, useState } from "react";
 import type { PendingKnowledgeSourceForReview } from "@post-anki/shared";
 
 import { sendDecisionNote } from "./knowledge-bit-review-note";
-import { singleSubjectId } from "./knowledge-bit-review-sources";
+import { removeBits, singleSubjectId } from "./knowledge-bit-review-sources";
 import { useBulkApproval } from "./knowledge-bit-review-bulk-approval";
 import { useSourceRegeneration } from "./knowledge-bit-review-regeneration";
+import { KnowledgeBitRecentReview } from "./knowledge-bit-recent-review";
+import { KnowledgeBitReviewList } from "./knowledge-bit-review-list";
 import { KnowledgeBitReviewLanding } from "./knowledge-bit-review-landing";
 import { KnowledgeBitReviewAttentionBlock } from "./knowledge-bit-review-attention-block";
 import {
@@ -309,6 +311,8 @@ export function KnowledgeBitReviewPanel({
       >
         {session}
       </KnowledgeBitReviewLanding>
+      <KnowledgeBitRecentReview onApproved={(approved, stale) => { markApproved(approved); setSources((current) => removeBits(current, new Set(stale))); }} />
+      <KnowledgeBitReviewList sources={pendingSources} approve={bulk.approveManyById} message={bulk.bulkMessage} incomplete={pendingTotal !== undefined && initialSources.flatMap((source) => source.bits).length < pendingTotal} />
       <RewordedDraftsSection />
       <KnowledgeBitReviewAnnouncer announcement={announcement} />
     </div>

@@ -56,8 +56,8 @@ export interface SubmitOutcome {
   duplicates: Map<number, EarlierSource>
 }
 
-function buildJobs(blocks: SubmittedBlock[], options: { subjectId?: string; modelId?: string }): Job[] {
-  const { subjectId, modelId } = options
+function buildJobs(blocks: SubmittedBlock[], options: { subjectId?: string; modelId?: string; sourceMode?: "imported" }): Job[] {
+  const { subjectId, modelId, sourceMode } = options
   const withPhrases = blocks.map((block) => ({
     block,
     targetPhrases: normalizeTargetPhrases(block.targetPhrases ?? []) ?? undefined,
@@ -76,7 +76,7 @@ function buildJobs(blocks: SubmittedBlock[], options: { subjectId?: string; mode
     indices: [block.index],
     run: async () => {
       const created = await createKnowledgeSource({
-        data: { text: block.value, subjectId, modelId, force: block.force === true ? true : undefined, targetPhrases, highlights },
+        data: { text: block.value, subjectId, modelId, force: block.force === true ? true : undefined, targetPhrases, highlights, ...(sourceMode ? { sourceMode } : {}) },
       })
 
       return { created: 1, truncated: false, added: addedFrom(created, block.value) }
@@ -89,7 +89,7 @@ function buildJobs(blocks: SubmittedBlock[], options: { subjectId?: string; mode
     jobs.push({
       indices: [block.index],
       run: async () => {
-        const created = await createKnowledgeSource({ data: { text: block.value, subjectId, modelId } })
+        const created = await createKnowledgeSource({ data: { text: block.value, subjectId, modelId, ...(sourceMode ? { sourceMode } : {}) } })
 
         return { created: 1, truncated: false, added: addedFrom(created, block.value) }
       },
@@ -99,7 +99,7 @@ function buildJobs(blocks: SubmittedBlock[], options: { subjectId?: string; mode
       indices: batchedTextBlocks.map((block) => block.index),
       run: async () => {
         const created = await createKnowledgeSources({
-          data: { texts: batchedTextBlocks.map((block) => block.value), subjectId, modelId },
+          data: { texts: batchedTextBlocks.map((block) => block.value), subjectId, modelId, ...(sourceMode ? { sourceMode } : {}) },
         })
 
         const added = created.flatMap((source, i) => addedFrom(source, batchedTextBlocks[i]?.value ?? ''))
@@ -127,7 +127,7 @@ function buildJobs(blocks: SubmittedBlock[], options: { subjectId?: string; mode
 
 export async function submitKnowledgeBlocks(
   blocks: SubmittedBlock[],
-  options: { subjectId?: string; modelId?: string },
+  options: { subjectId?: string; modelId?: string; sourceMode?: "imported" },
 ): Promise<SubmitOutcome> {
   const failedReasons = new Map<number, string | null>()
   const duplicates = new Map<number, EarlierSource>()

@@ -11,6 +11,17 @@ final class TriageSubjectsModel {
 
     var totalPending: Int { rows.reduce(0) { $0 + $1.pendingCount } }
 
+    func nextSubject(after subjectId: String, in previousOrder: [String]) -> PendingReviewSubjectCount? {
+        let pending = rows.filter { $0.subjectId != subjectId && $0.pendingCount > 0 }
+        if let index = previousOrder.firstIndex(of: subjectId) {
+            for id in previousOrder.dropFirst(index + 1) {
+                if let next = pending.first(where: { $0.subjectId == id }) { return next }
+            }
+        }
+
+        return pending.first
+    }
+
     func load() async {
         guard !isLoading else { return }
 

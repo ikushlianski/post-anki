@@ -9,6 +9,7 @@ import {
   SOURCE_ITEM_STATEMENT_MAX_CHARS,
   isQuoteInSource,
   isQuoteLengthValid,
+  repairSourceQuote,
 } from "./knowledge-bit-source-quote.js";
 
 export const LESSON_EXAMPLE_MAX_CHARS = 200;
@@ -32,7 +33,7 @@ export type LessonValidation =
   | { ok: false; reason: LessonRejection };
 
 export function validateLesson(raw: LessonCore, sourceText: string): LessonValidation {
-  const lesson: LessonCore = { statement: raw.statement.trim(), quote: raw.quote.trim() };
+  const lesson: LessonCore = { statement: raw.statement.trim(), quote: repairSourceQuote(raw.quote, sourceText) };
 
   if (!lesson.statement || !lesson.quote) {
     return { ok: false, reason: "empty" };

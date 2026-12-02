@@ -65,9 +65,9 @@ describe('note actions client', () => {
     expect(String(fetchMock.mock.calls[0][0])).toBe(
       'https://api.test/knowledge-bits/pending-review?includeTotal=1',
     )
-    expect(String(fetchMock.mock.calls[1][0])).toBe(
-      'https://api.test/knowledge-bits/pending-review?attention=1&includeTotal=1',
-    )
+    const attentionUrl = new URL(String(fetchMock.mock.calls[1][0]))
+    expect(attentionUrl.pathname).toBe('/knowledge-bits/pending-review')
+    expect(Object.fromEntries(attentionUrl.searchParams)).toEqual({ attention: '1', includeTotal: '1' })
   })
 
   it('should return the server pending total alongside the loaded page', async () => {

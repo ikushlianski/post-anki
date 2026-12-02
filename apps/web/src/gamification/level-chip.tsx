@@ -29,7 +29,7 @@ export function LevelChip() {
       </div>
       <span>
         {player.totalPoints === 0
-          ? 'Your first points arrive with your first review'
+          ? 'Earn points by triaging, learning, or reviewing'
           : `${remaining} points to level ${player.level + 1}`}
       </span>
     </div>

@@ -53,8 +53,16 @@ export async function handleListPendingKnowledgeBitsForReview(
   const { afterCreatedAt, afterId } = parsedCursor.data;
   const cursor = afterCreatedAt && afterId ? { afterCreatedAt, afterId } : undefined;
   const withTotal = params.get("includeTotal") === "1";
+  const newest = params.get("order") === "newest";
+
+  if (newest && cursor) {
+    sendError(res, 400, "invalid_query", "Pagination is unavailable for newest-first review.");
+    return;
+  }
   const [sources, total] = await Promise.all([
-    listPendingKnowledgeBitsForReview(limit.data, undefined, subjectId, cursor),
+    newest
+      ? listPendingKnowledgeBitsForReview(limit.data, undefined, subjectId, undefined, true)
+      : listPendingKnowledgeBitsForReview(limit.data, undefined, subjectId, cursor),
     withTotal ? countPendingKnowledgeBitsForReview(subjectId) : Promise.resolve(undefined),
   ]);
   const items =

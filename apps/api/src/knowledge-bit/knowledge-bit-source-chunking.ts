@@ -70,15 +70,17 @@ function append(current: SourceChunk, unit: SourceChunk, separator: string): Sou
   };
 }
 
-function pack(parts: readonly SourceChunk[], separator: string, maxChars: number): SourceChunk[] {
+function pack(parts: readonly SourceChunk[], separator: string, maxChars: number, maxUnits = Number.POSITIVE_INFINITY): SourceChunk[] {
   const chunks: SourceChunk[] = [];
   let current: SourceChunk | null = null;
+  let units = 0;
 
   for (const part of parts) {
     const candidate: SourceChunk = current === null ? part : append(current, part, separator);
 
-    if (candidate.text.length <= maxChars) {
+    if (candidate.text.length <= maxChars && units < maxUnits) {
       current = candidate;
+      units += 1;
 
       continue;
     }
@@ -88,6 +90,7 @@ function pack(parts: readonly SourceChunk[], separator: string, maxChars: number
     }
 
     current = part;
+    units = 1;
   }
 
   if (current !== null && current.text.length > 0) {
@@ -133,15 +136,20 @@ function splitOversizeParagraph(paragraph: Piece, maxChars: number): SourceChunk
 export function chunkSourceTextWithOffsets(
   text: string,
   maxChars: number = SOURCE_CHUNK_MAX_CHARS,
+  maxUnits = Number.POSITIVE_INFINITY,
 ): SourceChunk[] {
   const paragraphs = splitParagraphsKeepingCode(text);
   const units = paragraphs.flatMap((paragraph) =>
     paragraph.text.length > maxChars ? splitOversizeParagraph(paragraph, maxChars) : [toUnit(paragraph)],
   );
 
-  return pack(units, "\n\n", maxChars);
+  return pack(units, "\n\n", maxChars, maxUnits);
 }
 
-export function chunkSourceText(text: string, maxChars: number = SOURCE_CHUNK_MAX_CHARS): string[] {
-  return chunkSourceTextWithOffsets(text, maxChars).map((chunk) => chunk.text);
+export function chunkSourceText(text: string, maxChars: number = SOURCE_CHUNK_MAX_CHARS, maxUnits = Number.POSITIVE_INFINITY): string[] {
+  return chunkSourceTextWithOffsets(text, maxChars, maxUnits).map((chunk) => chunk.text);
+}
+
+export function maxSourceUnits(sourceKind?: string): number {
+  return sourceKind === undefined || sourceKind === "prose" ? 4 : Number.POSITIVE_INFINITY;
 }
