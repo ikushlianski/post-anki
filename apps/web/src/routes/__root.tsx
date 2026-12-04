@@ -18,6 +18,7 @@ import { GlobalSearch } from '../search/global-search'
 import { combineHeaderSearch } from '../search/header-search'
 import { search, searchTopicsAndModules } from '../curriculum/curriculum.api'
 import { GlobalCardChatPanel } from '../global-card-chat/global-card-chat-panel'
+import { appVersion } from '../shared/app-version'
 
 import type { QueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -46,6 +47,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       {
         title: 'Post Anki',
+      },
+      {
+        name: 'postanki-version',
+        content: appVersion,
       },
     ],
     links: [

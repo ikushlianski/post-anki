@@ -78,7 +78,20 @@ Scheme `PostAnkiMac` (macOS 14+, bundle id `com.ikushlianski.postankimac`) share
 
 ### Updates
 
-Release builds check GitHub Releases hourly and offer "Install and restart" (banner, Settings, App menu). CI (`release.yml`) builds an ad-hoc signed `PostAnkiMac-N.zip` onto tag `v0.1.N` when `apps/ios` changed. The updater is off in Debug, under tests and for builds run from `/Build/Products/`.
+Release builds check GitHub Releases hourly and offer "Install and restart"
+in the banner, Settings, and app menu. The release workflow runs on pushes
+to `main`. To start a new numbered release from the Mac, run
+`gh workflow run release.yml --ref main`.
+
+The workflow builds and checks the signed Mac archive, deploys production with
+the same version on the web, and publishes the archive as `PostAnkiMac-N.zip`
+on tag `v0.1.N`. The web shows the deployed version under **Profile**.
+
+For iPhone, fetch the published release tag and run
+`apps/ios/scripts/install-iphone.sh <UDID>` from a clean checkout of its commit.
+The installer uses that tag for the version, which appears under **About** on
+both native apps. The Mac updater is off in Debug, under tests, and for builds
+run from `/Build/Products/`.
 
 ### Prerequisites
 

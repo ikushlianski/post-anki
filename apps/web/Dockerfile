@@ -29,6 +29,7 @@ COPY apps/web ./apps/web
 # Read at runtime by the server-side BFF; declared so the deploy's --build-arg is
 # consumed cleanly. Cloud Run also injects it as a runtime env var.
 ARG API_BASE_URL
+ARG VITE_POSTANKI_VERSION=dev
 RUN npm run build --workspace @post-anki/web
 
 FROM node:22-slim AS runtime

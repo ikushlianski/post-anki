@@ -6,6 +6,7 @@ import { DebuggingSection } from '../debugging/debugging-section'
 import { getGamificationProfile } from '../gamification/gamification.api'
 import { ProfileView } from '../gamification/profile-view'
 import { ProgressPanel } from '../motivation/progress-panel'
+import { appVersion } from '../shared/app-version'
 import { pageHead } from '../shared/page-title'
 
 export const Route = createFileRoute('/profile')({
@@ -74,6 +75,7 @@ function ProfilePage() {
           →
         </span>
       </Link>
+      <p className="mt-6 text-sm text-neutral-500">Version {appVersion}</p>
     </main>
   )
 }

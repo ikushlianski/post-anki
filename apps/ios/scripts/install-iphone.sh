@@ -22,6 +22,15 @@ else
   BUNDLE_ID="com.ikushlianski.postankiios"
   CONFIGURATION="${CONFIGURATION:-Release}"
   EXTRA_SETTINGS+=("POSTANKI_PRODUCTION=YES")
+
+  if [[ -z "$(git status --porcelain -- .)" ]]; then
+    release_version=$(git tag --points-at HEAD --sort=-version:refname --list 'v0.1.*' |
+      awk '/^v0[.]1[.][0-9]+$/ && !version { version = substr($0, 2) } END { print version }')
+
+    if [[ -n "$release_version" ]]; then
+      EXTRA_SETTINGS+=("MARKETING_VERSION=$release_version")
+    fi
+  fi
 fi
 
 source scripts/dev-build-dir.sh
@@ -69,4 +78,5 @@ xcodebuild build -project "$PROJECT" -scheme "$SCHEME" -configuration "$CONFIGUR
 xcrun devicectl device install app --device "$DEVICE" "$APP"
 xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE_ID"
 
-echo "Installed. The free-account install expires in 7 days; rerun this script before then."
+version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
+echo "Installed Post Anki $version. The free-account install expires in 7 days."

@@ -3,8 +3,11 @@ name: deploy
 run-name: Deploy post-anki to prod
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
+    inputs:
+      app_version:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       pulumi_refresh:
@@ -16,6 +19,10 @@ on:
 permissions:
   contents: read
   id-token: write
+
+concurrency:
+  group: ${{ inputs.app_version && format('postanki-deploy-{0}', github.run_id) || 'postanki-production' }}
+  cancel-in-progress: false
 
 jobs:
   # Test is split into parallel jobs; the `test` job below only gates on all of them so the
@@ -405,11 +412,18 @@ jobs:
         run: gcloud auth configure-docker ${{ vars.PROD_REGION }}-docker.pkg.dev --quiet
 
       - name: Build and push web image
+        env:
+          RELEASE_VERSION: ${{ inputs.app_version }}
         run: |
           API_URL=$(gcloud run services describe post-anki-api --region ${{ vars.PROD_REGION }} --project ${{ vars.PROD_PROJECT_ID }} --format='value(status.url)')
           echo "API_URL=$API_URL" >> "$GITHUB_ENV"
-          IMAGE=${{ vars.PROD_REGISTRY }}/web:${{ github.sha }}
-          docker build -f apps/web/Dockerfile --build-arg API_BASE_URL="$API_URL" -t "$IMAGE" .
+          WEB_VERSION=${RELEASE_VERSION:-build-${GITHUB_SHA:0:7}}
+          echo "WEB_VERSION=$WEB_VERSION" >> "$GITHUB_ENV"
+          IMAGE=${{ vars.PROD_REGISTRY }}/web:"$GITHUB_SHA-$WEB_VERSION"
+          docker build -f apps/web/Dockerfile \
+            --build-arg API_BASE_URL="$API_URL" \
+            --build-arg VITE_POSTANKI_VERSION="$WEB_VERSION" \
+            -t "$IMAGE" .
           docker push "$IMAGE"
           echo "WEB_IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
@@ -437,12 +451,12 @@ jobs:
           URL=$(gcloud run services describe post-anki-web --region ${{ vars.PROD_REGION }} --project ${{ vars.PROD_PROJECT_ID }} --format='value(status.url)')
           echo "Health check: $URL/login"
           for i in $(seq 1 12); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$URL/login")
-            if [ "$STATUS" = "200" ]; then
-              echo "Web health check passed"
+            if page=$(curl -fsS --max-time 5 "$URL/login") &&
+               grep -Fq "name=\"postanki-version\" content=\"$WEB_VERSION\"" <<< "$page"; then
+              echo "Web health check passed for $WEB_VERSION"
               exit 0
             fi
-            echo "Attempt $i: HTTP $STATUS — retrying in 5s"
+            echo "Attempt $i: $WEB_VERSION not served yet. Retrying in 5s."
             sleep 5
           done
           echo "Web health check failed after 60s"

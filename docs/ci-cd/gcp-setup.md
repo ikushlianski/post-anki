@@ -16,7 +16,13 @@ WIF provider resource name (GitHub var `PROD_WIF_PROVIDER`):
 
 ## Pipeline
 
-`.github/workflows/deploy.yml` runs on every push to `main` (and manually, with an optional `pulumi refresh`). `.github/workflows/release.yml` also runs on push to `main` and publishes a `v0.1.<run number>` GitHub release.
+`.github/workflows/release.yml` runs on pushes to `main` and can be started from the Mac with
+`gh workflow run release.yml --ref main`. It builds the Mac archive and passes its
+`0.1.<run number>` version to `.github/workflows/deploy.yml`. After deployment succeeds,
+it publishes the tagged release and Mac archive together.
+
+`deploy.yml` also supports a standalone manual deployment with an optional `pulumi refresh`.
+For these deployments, the web shows a build identifier based on the commit.
 
 | Job | Needs | What it does |
 |---|---|---|
@@ -25,7 +31,7 @@ WIF provider resource name (GitHub var `PROD_WIF_PROVIDER`):
 | `infra` | `test` | `pulumi up` on stack `prod` (registry, service accounts, Cloud Run shells, scheduler jobs, domain mapping) |
 | `deploy` | `test`, `infra`, gate | bot migrations (`db:migrate:bot`), image build, `gcloud run deploy post-anki-bot`, `/_healthz` check |
 | `deploy-api` | `test`, `infra`, gate | API migrations (`db:migrate -w @post-anki/api`), image build, `gcloud run deploy post-anki-api`, `/_healthz` check |
-| `deploy-web` | `test`, `infra`, `deploy-api`, gate | image build and `gcloud run deploy post-anki-web`, `/login` check; runs only when `PROD_WEB_ENABLED` is `true` |
+| `deploy-web` | `test`, `infra`, `deploy-api`, gate | versioned image build and `gcloud run deploy post-anki-web`, version check on `/login`; runs only when `PROD_WEB_ENABLED` is `true` |
 
 Each deploy job polls its health path for up to 60 seconds (12 tries, 5 seconds apart). Bot and API serve `/_healthz`; web serves `/login`.
 

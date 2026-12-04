@@ -23,6 +23,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('../gamification/gamification.api')
 vi.mock('../account/account.api')
+vi.mock('../shared/app-version', () => ({ appVersion: '0.1.56' }))
 
 import { getAccount } from '../account/account.api'
 import { getGamificationProfile } from '../gamification/gamification.api'
@@ -58,6 +59,13 @@ describe('profile route', () => {
     render(<Page />)
 
     expect(screen.getByTestId('profile-load-error')).toBeTruthy()
+  })
+
+  it('should show the deployed version even when the profile failed to load', () => {
+    loaderData.current = { profile: null, account: null }
+    render(<Page />)
+
+    expect(screen.getByText('Version 0.1.56')).toBeTruthy()
   })
 
   it('should link to the admin settings page even when the profile failed to load', () => {
