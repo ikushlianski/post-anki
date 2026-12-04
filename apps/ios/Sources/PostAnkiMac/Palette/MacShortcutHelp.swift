@@ -58,6 +58,9 @@ enum MacShortcutHelp {
         MacShortcutHelpEntry(keys: "Return", action: "Quick practice: submit the answer, then move to the next question"),
         MacShortcutHelpEntry(keys: "Shift-Return", action: "Quick practice: new line in the answer"),
         MacShortcutHelpEntry(keys: "Return", action: "Language practice: continue after grading"),
+        MacShortcutHelpEntry(keys: "←", action: "Review: show the answer, then grade Again"),
+        MacShortcutHelpEntry(keys: "→", action: "Review: show the answer, then grade Good"),
+        MacShortcutHelpEntry(keys: "↑", action: "Review: ask before marking the card as already known"),
         MacShortcutHelpEntry(keys: "Cmd-Return", action: "Decide: challenge my thinking; Writing check: check")
     ])
 }

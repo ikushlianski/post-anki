@@ -27,8 +27,8 @@ extension SmokeTests {
             return model
         }
 
-        @Test("should show the answer on the first Space or Return and rate Good on the second")
-        func confirmKeyRevealsThenGradesGood() async throws {
+        @Test("should show the answer first and apply the requested keyboard grade once revealed", arguments: [ReviewGrade.good, .again])
+        func confirmKeyRevealsThenGrades(grade: ReviewGrade) async throws {
             let file = tempFile()
             defer { try? FileManager.default.removeItem(at: file) }
 
@@ -42,17 +42,18 @@ extension SmokeTests {
 
             await model.load()
 
-            #expect(model.handleConfirmKey())
+            #expect(model.handleConfirmKey(grade))
             #expect(model.isRevealed)
             #expect(model.reviewedCount == 0)
 
-            #expect(model.handleConfirmKey())
+            #expect(model.handleConfirmKey(grade))
 
             for _ in 0..<50 where model.reviewedCount == 0 {
                 try await Task.sleep(for: .milliseconds(20))
             }
 
             #expect(model.reviewedCount == 1)
+            #expect(model.lastGraded?.grade == grade)
             #expect(!model.isRevealed)
         }
 

@@ -83,7 +83,7 @@ extension SmokeTests {
             let model = DueReviewModel(repeatOnly: false, retryDelay: nil)
 
             await model.load()
-            await model.markCurrentKnown()
+            await model.markCurrentKnown(matchingVariantId: "v01")
             await model.settleBackgroundActions()
 
             let sent = FakeServer.requests.filter { $0.path == "/knowledge-bits/reviews/known" }
@@ -93,6 +93,20 @@ extension SmokeTests {
             #expect(model.current?.variantId == "v02")
             #expect(model.knownUndo?.reviewId == "rev_9")
             #expect(model.reviewedCount == 1)
+        }
+
+        @Test("should keep the current card when the confirmation belongs to another card")
+        func staleKnownConfirmation() async {
+            let session = FakeServerSession(routes())
+            defer { session.end() }
+            let model = DueReviewModel(repeatOnly: false, retryDelay: nil)
+
+            await model.load()
+            await model.markCurrentKnown(matchingVariantId: "v02")
+            await model.settleBackgroundActions()
+
+            #expect(!FakeServer.requests.contains { $0.path == "/knowledge-bits/reviews/known" })
+            #expect(model.current?.variantId == "v01")
         }
 
         @Test("should not count a card as reviewed when the server says it no longer exists")

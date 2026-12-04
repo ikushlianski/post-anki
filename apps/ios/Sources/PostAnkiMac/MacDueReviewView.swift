@@ -120,6 +120,7 @@ struct MacDueReviewView: View {
 private struct MacDueReviewCardView: View {
     let model: DueReviewModel
     @FocusState private var isCardFocused: Bool
+    @State private var knownConfirmationVariantId: String?
 
     var body: some View {
         ScrollView {
@@ -132,7 +133,7 @@ private struct MacDueReviewCardView: View {
                     showsProgress: true,
                     answerInput: { EmptyView() },
                     revealedFooter: {
-                        Text("Press 1 Again, 2 Hard, 3 Good, 4 Easy, or Space for Good. C chats about the card. S suspends the card. K marks it as already known")
+                        Text("← grades Again. →, Space, and Return grade Good. 1–4 choose a grade. C chats. S suspends. K marks as known. ↑ asks for confirmation first.")
                             .zoomFont(.footnote)
                             .foregroundStyle(.secondary)
                     },
@@ -140,9 +141,9 @@ private struct MacDueReviewCardView: View {
                         ZoomVStack(alignment: .leading, spacing: 8) {
                             Button("Show answer") { model.reveal() }
                                 .buttonStyle(.borderedProminent)
-                                .help("Show the answer (Space or Return)")
+                                .help("Show the answer (Space, Return, ←, or →)")
 
-                            Text("Press Space or Return to show the answer. C chats about the card. S suspends the card. K marks it as already known")
+                            Text("Press Space, Return, ←, or → to show the answer. C chats. S suspends. K marks as known. ↑ asks for confirmation first.")
                                 .zoomFont(.footnote)
                                 .foregroundStyle(.secondary)
                         }
@@ -153,8 +154,38 @@ private struct MacDueReviewCardView: View {
         .focusable()
         .focusEffectDisabled()
         .focused($isCardFocused)
-        .onReviewConfirmKey(isOverlayShown: { model.chatCard != nil }) {
+        .onReviewConfirmKey(isOverlayShown: { model.chatCard != nil || knownConfirmationVariantId != nil }) {
             model.handleConfirmKey()
+        }
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow], phases: .down) { press in
+            let modifiers: EventModifiers = [.command, .control, .option, .shift]
+            guard press.modifiers.intersection(modifiers).isEmpty, model.chatCard == nil,
+                  knownConfirmationVariantId == nil else { return .ignored }
+
+            if press.key == .upArrow {
+                guard !model.isGrading, let card = model.current, !card.isRehearsal else { return .ignored }
+
+                knownConfirmationVariantId = card.variantId
+
+                return .handled
+            }
+
+            return model.handleConfirmKey(press.key == .leftArrow ? .again : .good) ? .handled : .ignored
+        }
+        .alert(
+            "Mark this card as already known?",
+            isPresented: Binding(
+                get: { knownConfirmationVariantId != nil },
+                set: { if !$0 { knownConfirmationVariantId = nil } }
+            ),
+            presenting: knownConfirmationVariantId
+        ) { variantId in
+            Button("Mark as Known") {
+                Task { await model.markCurrentKnown(matchingVariantId: variantId) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This card will move out of your current review queue for 6 to 12 months.")
         }
         .onKeyPress(characters: CharacterSet(charactersIn: "sS")) { press in
             guard press.modifiers.isEmpty || press.modifiers == .shift, !model.isGrading else { return .ignored }

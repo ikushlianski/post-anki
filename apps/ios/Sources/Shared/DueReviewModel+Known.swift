@@ -16,8 +16,9 @@ extension DueReviewModel {
         await load()
     }
 
-    func markCurrentKnown() async {
-        guard !isGrading, let card = current, !card.isRehearsal else { return }
+    func markCurrentKnown(matchingVariantId: String? = nil) async {
+        guard !isGrading, let card = current, !card.isRehearsal,
+              matchingVariantId == nil || matchingVariantId == card.variantId else { return }
 
         isGrading = true
         defer { isGrading = false }
