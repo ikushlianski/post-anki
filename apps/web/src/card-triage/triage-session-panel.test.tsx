@@ -13,7 +13,6 @@ import {
 } from '../knowledge-bit/knowledge-bit-review-panel.test-helpers'
 import {
   approveKnowledgeBitForReview,
-  bulkApproveKnowledgeBitsForReview,
   rejectKnowledgeBitForReview,
   restoreKnowledgeBitForReview,
 } from '../knowledge-bit/knowledge-bit-review.api'
@@ -40,7 +39,6 @@ vi.mock('../knowledge-bit/knowledge-bit-review.api', () => ({
   restoreKnowledgeBitForReview: vi.fn(),
   editKnowledgeBitQuestionVariantForReview: vi.fn(),
   editKnowledgeBitForReview: vi.fn(),
-  bulkApproveKnowledgeBitsForReview: vi.fn(),
   getPendingKnowledgeBitsForReview: vi.fn(),
   gradeKnowledgeBitForReview: vi.fn(),
   updateKnowledgeBitFeedbackForReview: vi.fn(),
@@ -57,7 +55,6 @@ vi.mock('./card-triage.api', () => ({
 
 const mockedApprove = vi.mocked(approveKnowledgeBitForReview)
 const mockedReject = vi.mocked(rejectKnowledgeBitForReview)
-const mockedBulk = vi.mocked(bulkApproveKnowledgeBitsForReview)
 const mockedStart = vi.mocked(startTriageSession)
 const mockedFinish = vi.mocked(finishTriageSession)
 const mockedPut = vi.mocked(putTriageDecision)
@@ -96,7 +93,6 @@ describe('Review panel triage session lifecycle', () => {
     ;[
       mockedApprove,
       mockedReject,
-      mockedBulk,
       mockedStart,
       mockedFinish,
       mockedPut,
@@ -163,9 +159,8 @@ describe('Review panel triage session lifecycle', () => {
     expect(mockedStart).not.toHaveBeenCalled()
   })
 
-  it('should leave cards decided in a finished session out of Approve all ready', async () => {
+  it('should leave cards decided in a finished session out of the pending list', async () => {
     mockedFinish.mockResolvedValue({ ok: true, data: { ...TRIAGE_SESSION, status: 'distilled' } })
-    mockedBulk.mockResolvedValue({ approved: ['b2'], skipped: [] })
     renderPanel()
     await startTriage()
 
@@ -175,13 +170,8 @@ describe('Review panel triage session lifecycle', () => {
     fireEvent.click(await screen.findByTestId('triage-feedback-save'))
     fireEvent.click(await screen.findByTestId('triage-result-close'))
 
-    fireEvent.click(screen.getByTestId('knowledge-bit-review-approve-all'))
-    expect(screen.getByText('Approve 1 item?')).toBeDefined()
-    fireEvent.click(screen.getByTestId('knowledge-bit-review-approve-all-confirm'))
-
-    await waitFor(() => {
-      expect(mockedBulk).toHaveBeenCalledWith({ data: { knowledgeBitIds: ['b2'] } })
-    })
+    expect(screen.getByTestId('knowledge-bit-review-count').textContent).toContain('1 card is')
+    expect(screen.queryByRole('button', { name: 'Skip Triage and Accept' })).toBeNull()
   })
 
   it('should record each decision on the session with the measured time on the card', async () => {

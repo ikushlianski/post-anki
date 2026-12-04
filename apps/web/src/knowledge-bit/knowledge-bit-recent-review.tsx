@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { PendingKnowledgeBitForReview } from '@post-anki/shared'
-import { approveAllPendingForReview, approveKnowledgeBitForReview, rejectKnowledgeBitForReview, triageKnowledgeBitForReview, bulkApproveKnowledgeBitsForReview, getNewestPendingKnowledgeBitsForReview } from './knowledge-bit-review.api'
-import { describeBulkApprovalResult } from './knowledge-bit-review-bulk-result'
+import { approveKnowledgeBitForReview, rejectKnowledgeBitForReview, triageKnowledgeBitForReview, getNewestPendingKnowledgeBitsForReview } from './knowledge-bit-review.api'
 import { notifyPendingReviewChanged } from './knowledge-bit-review-events'
 
 export function KnowledgeBitRecentReview({ onApproved }: { onApproved: (approved: string[], stale: string[]) => void }) {
@@ -9,8 +8,6 @@ export function KnowledgeBitRecentReview({ onApproved }: { onApproved: (approved
   const [total, setTotal] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [confirmation, setConfirmation] = useState<string[] | null>(null)
-  const [confirmAll, setConfirmAll] = useState(false)
   const [choices, setChoices] = useState<Record<string, string>>({})
 
   async function load() {
@@ -23,46 +20,6 @@ export function KnowledgeBitRecentReview({ onApproved }: { onApproved: (approved
       setTotal(page.total)
     } catch {
       setMessage("Couldn't load recent items. Try again.")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function approve() {
-    const ids = confirmation ?? []
-    setConfirmation(null)
-    setBusy(true)
-
-    try {
-      const result = await bulkApproveKnowledgeBitsForReview({ data: { knowledgeBitIds: ids } })
-      const removed = new Set([...result.approved, ...result.skipped.filter((item) => item.reason === 'already_decided' || item.reason === 'not_found').map((item) => item.id)])
-      setItems((current) => current?.filter((item) => !removed.has(item.id)) ?? null)
-      setTotal((current) => Math.max(0, current - removed.size))
-      onApproved(result.approved, result.skipped.filter((item) => item.reason === 'already_decided' || item.reason === 'not_found').map((item) => item.id))
-      notifyPendingReviewChanged()
-      setMessage(describeBulkApprovalResult(result))
-    } catch {
-      setMessage("Couldn't approve these items. Try again.")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function approveAllPending() {
-    setConfirmAll(false)
-    setBusy(true)
-
-    try {
-      const result = await approveAllPendingForReview()
-      const stale = result.skipped.filter((item) => item.reason === 'already_decided' || item.reason === 'not_found').map((item) => item.id)
-      const removed = new Set([...result.approved, ...stale])
-      setItems((current) => current?.filter((item) => !removed.has(item.id)) ?? null)
-      setTotal((current) => Math.max(0, current - removed.size))
-      onApproved(result.approved, stale)
-      notifyPendingReviewChanged()
-      setMessage(describeBulkApprovalResult(result))
-    } catch {
-      setMessage("Couldn't approve pending items. Try again.")
     } finally {
       setBusy(false)
     }
@@ -105,8 +62,6 @@ export function KnowledgeBitRecentReview({ onApproved }: { onApproved: (approved
     }
   }
 
-  const ready = items?.filter((item) => item.variants.length > 0) ?? []
-
   return <section aria-label="Recent triage" className="space-y-3 rounded-2xl bg-neutral-50 p-4">
     <button type="button" onClick={() => void load()} disabled={busy}>Show latest items</button>
     {items && <>
@@ -127,8 +82,6 @@ export function KnowledgeBitRecentReview({ onApproved }: { onApproved: (approved
           <button type="button" disabled={busy || bit.variants.length === 0 || Boolean(bit.answerChoice && bit.variants.length > 1 && !choices[bit.id])} onClick={() => void decide(bit, 'approve')}>Approve</button>
         </div>
       </li>)}</ul>
-      {confirmAll ? <div><p>Approve all pending items, including items not shown? Items needing manual review will remain pending.</p><button type="button" onClick={() => void approveAllPending()} disabled={busy}>Confirm all pending</button> <button type="button" onClick={() => setConfirmAll(false)}>Cancel</button></div> : <button type="button" disabled={busy || total === 0} onClick={() => setConfirmAll(true)}>Approve all pending ({total})</button>}
-      {confirmation ? <div><p>Approve {confirmation.length} displayed items? Items needing manual review will remain pending.</p><button type="button" onClick={() => void approve()} disabled={busy}>Confirm approval</button> <button type="button" onClick={() => setConfirmation(null)}>Cancel</button></div> : <button type="button" disabled={busy || ready.length === 0} onClick={() => setConfirmation(ready.map((bit) => bit.id))}>Approve displayed ready ({ready.length})</button>}
     </>}
     {message && <p role="status">{message}</p>}
   </section>

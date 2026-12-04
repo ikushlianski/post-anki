@@ -1,5 +1,5 @@
 import type * as be from '@post-anki/shared'
-import { pendingReviewListWithTotalResponse, takeRecentChatMessages } from '@post-anki/shared'
+import { pendingReviewListWithTotalResponse, pendingReviewSubjectCountsResponse, takeRecentChatMessages } from '@post-anki/shared'
 import type {
   AttemptResult,
   Concern,
@@ -486,12 +486,13 @@ export async function resolveDomainSupersessionSuggestion(
 // ki-approval-gate (review screen) additions below.
 
 export async function listPendingKnowledgeBitsForReview(
-  options: { attention?: boolean; newest?: boolean } = {},
+  options: { attention?: boolean; newest?: boolean; subjectId?: string } = {},
 ): Promise<be.PendingReviewListWithTotal<be.PendingKnowledgeSourceForReview>> {
   const query = new URLSearchParams({ includeTotal: '1' })
 
   if (options.attention) query.set('attention', '1')
   if (options.newest) query.set('order', 'newest')
+  if (options.subjectId) query.set('subjectId', options.subjectId)
   const body = await request<unknown>(`/knowledge-bits/pending-review?${query}`)
   const parsed = pendingReviewListWithTotalResponse.parse(body)
 
@@ -525,10 +526,14 @@ export async function undoTriageKnowledgeBit(
   })
 }
 
-export async function approveAllPendingKnowledgeBits(): Promise<be.BulkApproveKnowledgeBitsResponse> {
+export async function listPendingReviewSubjects(): Promise<be.PendingReviewSubjectCount[]> {
+  return pendingReviewSubjectCountsResponse.parse(await request<unknown>('/knowledge-bits/pending-review/subjects'))
+}
+
+export async function approvePendingKnowledgeBitsForSubject(subjectId: string): Promise<be.BulkApproveKnowledgeBitsResponse> {
   return request<be.BulkApproveKnowledgeBitsResponse>('/knowledge-bits/approvals', {
     method: 'POST',
-    body: { allPending: true },
+    body: { subjectId },
   })
 }
 

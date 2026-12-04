@@ -27,6 +27,21 @@ extension SmokeTests {
             for _ in 0..<300 where FakeServer.heldCount < count { try await Task.sleep(for: .milliseconds(10)) }
         }
 
+        @Test("should send only the selected subject when accepting its pending cards")
+        func acceptsSubjectOnly() async throws {
+            let session = FakeServerSession([
+                "POST /knowledge-bits/approvals": .json(200, #"{"approved":["kb_10"],"skipped":[]}"#)
+            ])
+            defer { session.end() }
+
+            let result = try await APIClient.approvePendingKnowledgeBits(subjectId: "subject_1")
+
+            #expect(result.approved == ["kb_10"])
+            #expect(FakeServer.writes.map(\.path) == ["/knowledge-bits/approvals"])
+            #expect(FakeServer.writes.first?.bodyObject?["subjectId"] as? String == "subject_1")
+            #expect(FakeServer.writes.first?.bodyObject?["allPending"] == nil)
+        }
+
         @Test("should remove the item at once and post the approval in the background")
         func approveSucceeds() async throws {
             let (model, session) = await loadedModel(extra: ["POST /knowledge-bits/kb_10/approve": .json(200, "{}")])

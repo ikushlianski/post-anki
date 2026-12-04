@@ -15,7 +15,7 @@ export const Route = createFileRoute('/knowledge-bit-review')({
 })
 
 function KnowledgeBitReviewRoute() {
-  const { items, total } = Route.useLoaderData()
+  const { items, total, subjects } = Route.useLoaderData()
 
-  return <KnowledgeBitReviewPage sources={items} pendingTotal={total} />
+  return <KnowledgeBitReviewPage sources={items} pendingTotal={total} subjects={subjects} />
 }

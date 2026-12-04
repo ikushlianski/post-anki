@@ -1,9 +1,8 @@
 import { useCallback, useRef, useState } from "react";
-import type { PendingKnowledgeSourceForReview } from "@post-anki/shared";
+import type { PendingKnowledgeSourceForReview, PendingReviewSubjectCount } from "@post-anki/shared";
 
 import { sendDecisionNote } from "./knowledge-bit-review-note";
 import { removeBits, singleSubjectId } from "./knowledge-bit-review-sources";
-import { useBulkApproval } from "./knowledge-bit-review-bulk-approval";
 import { useSourceRegeneration } from "./knowledge-bit-review-regeneration";
 import { KnowledgeBitRecentReview } from "./knowledge-bit-recent-review";
 import { KnowledgeBitReviewList } from "./knowledge-bit-review-list";
@@ -38,9 +37,11 @@ import { useTriageSession } from "../card-triage/use-triage-session";
 export function KnowledgeBitReviewPanel({
   initialSources,
   pendingTotal,
+  subjects,
 }: {
   initialSources: PendingKnowledgeSourceForReview[];
   pendingTotal?: number;
+  subjects?: PendingReviewSubjectCount[];
 }) {
   const [sources, setSources] = useState(
     () => splitAttentionSources(initialSources).cards,
@@ -116,8 +117,14 @@ export function KnowledgeBitReviewPanel({
     undecidedCount,
   });
   const queue = buildFocusQueue(pendingSources);
-  const allBits = pendingSources.flatMap((source) => source.bits);
-  const readyBits = allBits.filter((bit) => bit.variants.length > 0);
+  const subjectChoices = subjects ?? [...new Map(initialSources.flatMap((source) =>
+    source.subjectId ? [[source.subjectId, { subjectId: source.subjectId, path: source.subjectName ?? "Untitled subject" }] as const] : [],
+  )).values()];
+  function applyApproval(approved: string[], stale: string[]) {
+    stale.forEach((id) => knownBitIds.current.add(id));
+    markApproved(approved);
+    setSources((current) => removeBits(current, new Set(stale)));
+  }
   const undoError = Object.keys(rowErrors).find(
     (id) => rowErrors[id] && decisions[id],
   );
@@ -147,17 +154,6 @@ export function KnowledgeBitReviewPanel({
       editingBitIds.current.delete(bitId);
     }
   }, []);
-
-  const bulk = useBulkApproval({
-    sources: pendingSources,
-    readyBits,
-    setSources,
-    markApproved,
-    knownBitIds,
-    editingBitIds,
-    claimBit,
-    releaseBit,
-  });
 
   async function decide(action: "approve" | "reject") {
     const bitId = queue.current?.bit.id;
@@ -257,7 +253,7 @@ export function KnowledgeBitReviewPanel({
   useFocusKeyboard(handleAction, inFocus, hasOptions);
 
   const session = (
-    <TriageSessionSection session={triageSession} canStart={readyBits.length > 0} hideOpenBar />
+    <TriageSessionSection session={triageSession} canStart={queue.readyCount > 0} hideOpenBar />
   );
 
   if (triageSession.isOpen) {
@@ -305,14 +301,16 @@ export function KnowledgeBitReviewPanel({
         showWaiting={!pollingGaveUp}
         regenerationStates={regeneration.states}
         regenerationActions={regeneration.actions}
-        bulk={bulk}
-        hasNotices={attention.notices.length > 0}
+        hasNotices={attention.notices.length > 0 || undecidedCount > 0}
         notices={<KnowledgeBitReviewAttentionBlock notices={attention.notices} states={regeneration.states} actions={regeneration.actions} onDiscard={attention.discard} />}
       >
         {session}
+        <KnowledgeBitReviewList subjects={subjectChoices} onApproved={(result) => applyApproval(
+          result.approved,
+          result.skipped.filter((item) => item.reason === "already_decided" || item.reason === "not_found").map((item) => item.id),
+        )} />
       </KnowledgeBitReviewLanding>
-      <KnowledgeBitRecentReview onApproved={(approved, stale) => { markApproved(approved); setSources((current) => removeBits(current, new Set(stale))); }} />
-      <KnowledgeBitReviewList sources={pendingSources} approve={bulk.approveManyById} message={bulk.bulkMessage} incomplete={pendingTotal !== undefined && initialSources.flatMap((source) => source.bits).length < pendingTotal} />
+      <KnowledgeBitRecentReview onApproved={applyApproval} />
       <RewordedDraftsSection />
       <KnowledgeBitReviewAnnouncer announcement={announcement} />
     </div>

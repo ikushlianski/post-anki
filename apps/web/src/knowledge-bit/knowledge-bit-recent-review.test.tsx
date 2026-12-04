@@ -5,14 +5,12 @@ import { makeBit, makeSource } from './knowledge-bit-review-panel.test-helpers'
 
 vi.mock('./knowledge-bit-review.api', () => ({
   getNewestPendingKnowledgeBitsForReview: vi.fn(),
-  approveAllPendingForReview: vi.fn(),
-  bulkApproveKnowledgeBitsForReview: vi.fn(),
   approveKnowledgeBitForReview: vi.fn(),
   rejectKnowledgeBitForReview: vi.fn(),
   triageKnowledgeBitForReview: vi.fn(),
 }))
 
-import { approveAllPendingForReview, approveKnowledgeBitForReview, getNewestPendingKnowledgeBitsForReview, rejectKnowledgeBitForReview, triageKnowledgeBitForReview } from './knowledge-bit-review.api'
+import { approveKnowledgeBitForReview, getNewestPendingKnowledgeBitsForReview, rejectKnowledgeBitForReview, triageKnowledgeBitForReview } from './knowledge-bit-review.api'
 
 describe('recent triage', () => {
   it('shows the newest candidates first even when sources contain interleaved items', async () => {
@@ -32,18 +30,14 @@ describe('recent triage', () => {
     expect(within(rows[1]).getByText(/Q middle/)).toBeTruthy()
     expect(within(rows[2]).getByText(/Q oldest/)).toBeTruthy()
   })
-  it('approves all pending items beyond the visible page only after confirmation', async () => {
+  it('should keep bulk approval out of the latest-items list', async () => {
     vi.mocked(getNewestPendingKnowledgeBitsForReview).mockResolvedValue({ total: 201, items: [makeSource('one', [makeBit('one')])] })
-    vi.mocked(approveAllPendingForReview).mockResolvedValue({ approved: ['one', 'outside'], skipped: [{ id: 'needs-choice', reason: 'needs_manual_review' }] })
-    const onApproved = vi.fn()
 
-    render(<KnowledgeBitRecentReview onApproved={onApproved} />)
+    render(<KnowledgeBitRecentReview onApproved={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Show latest items' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve all pending (201)' }))
-    expect(approveAllPendingForReview).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm all pending' }))
-    await waitFor(() => expect(onApproved).toHaveBeenCalledWith(['one', 'outside'], []))
-    expect(screen.getByRole('status').textContent).toContain('needs a manual review')
+    await screen.findByRole('listitem')
+
+    expect(screen.queryByRole('button', { name: /all pending|displayed ready|skip triage/i })).toBeNull()
   })
 
   it('approves a recent item and updates the rest of the review screen', async () => {

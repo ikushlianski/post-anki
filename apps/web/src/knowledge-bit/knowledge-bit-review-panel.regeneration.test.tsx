@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 
 import type { PendingKnowledgeSourceForReview } from '@post-anki/shared'
 
@@ -100,7 +100,7 @@ describe('KnowledgeBitReviewPanel regeneration', () => {
 
     fireEvent.click(screen.getByTestId('knowledge-bit-review-regenerate-s1-model'))
 
-    const options = screen.getAllByRole('option').map((option) => option.textContent)
+    const options = within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent)
 
     expect(options[0]).toBe('Same model as before')
     expect(options).toContain('GPT-6 Luna — $0.10 in / $0.50 out per 1M')

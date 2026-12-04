@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 
 import type { PendingKnowledgeSourceForReview } from '@post-anki/shared'
 
 import { KnowledgeBitReviewPanel } from './knowledge-bit-review-panel'
 import {
-  bulkApproveKnowledgeBitsForReview,
   getPendingKnowledgeBitsForReview,
 } from './knowledge-bit-review.api'
 import {
@@ -30,13 +29,11 @@ vi.mock('./knowledge-bit-review.api', () => ({
   restoreKnowledgeBitForReview: vi.fn(),
   editKnowledgeBitQuestionVariantForReview: vi.fn(),
   editKnowledgeBitForReview: vi.fn(),
-  bulkApproveKnowledgeBitsForReview: vi.fn(),
   getPendingKnowledgeBitsForReview: vi.fn(),
   gradeKnowledgeBitForReview: vi.fn(),
   updateKnowledgeBitFeedbackForReview: vi.fn(),
 }))
 
-const mockedBulk = vi.mocked(bulkApproveKnowledgeBitsForReview)
 const mockedGetPending = vi.mocked(getPendingKnowledgeBitsForReview)
 
 function bit(id: string, withVariant: boolean) {
@@ -55,64 +52,14 @@ function source(id: string, bits: ReturnType<typeof bit>[]): PendingKnowledgeSou
   return { knowledgeSourceId: id, sourceText: 'text', subjectName: null, bits }
 }
 
-function requestApproveAll() {
-  fireEvent.click(screen.getByTestId('knowledge-bit-review-approve-all'))
-}
-
-describe('KnowledgeBitReviewPanel landing: bulk approval and polling', () => {
+describe('KnowledgeBitReviewPanel landing: question polling', () => {
   beforeEach(() => {
-    mockedBulk.mockReset()
     mockedGetPending.mockReset()
   })
 
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
-  })
-
-  it('should approve every bit that has questions in one call only after the reviewer confirms', async () => {
-    mockedBulk.mockResolvedValue({ approved: ['b1', 'b2'], skipped: [] })
-    render(
-      <KnowledgeBitReviewPanel
-        initialSources={[source('s1', [bit('b1', true), bit('b2', true), bit('b3', false)])]}
-      />,
-    )
-
-    requestApproveAll()
-
-    expect(screen.getByTestId('knowledge-bit-review-approve-all-confirm').textContent).toBe('Confirm')
-    expect(screen.getByText('Approve 2 items?')).toBeDefined()
-    expect(mockedBulk).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByTestId('knowledge-bit-review-approve-all-confirm'))
-
-    await waitFor(() => {
-      expect(mockedBulk).toHaveBeenCalledWith({ data: { knowledgeBitIds: ['b1', 'b2'] } })
-    })
-    await waitFor(() => {
-      expect(screen.getByTestId('knowledge-bit-review-count').textContent).toContain('0 cards')
-    })
-    expect(screen.getByTestId('knowledge-bit-review-progress').textContent).toContain('0 of 1 ready')
-  })
-
-  it('should keep a skipped bit listed and tell the reviewer it was skipped', async () => {
-    mockedBulk.mockResolvedValue({
-      approved: ['b1'],
-      skipped: [{ id: 'b2', reason: 'no_variant' }],
-    })
-    render(
-      <KnowledgeBitReviewPanel initialSources={[source('s1', [bit('b1', true), bit('b2', true)])]} />,
-    )
-
-    requestApproveAll()
-    fireEvent.click(screen.getByTestId('knowledge-bit-review-approve-all-confirm'))
-
-    await waitFor(() => {
-      expect(screen.getByTestId('knowledge-bit-review-bulk-message').textContent).toBe(
-        'Approved 1. Skipped 1: 1 has no questions yet.',
-      )
-    })
-    expect(screen.getByTestId('knowledge-bit-review-count').textContent).toContain('1 card')
   })
 
   it('should make a waiting bit approvable once its questions arrive, then stop polling', async () => {

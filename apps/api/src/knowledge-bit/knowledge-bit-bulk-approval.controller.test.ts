@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const approveKnowledgeBitsBulk = vi.fn();
 const approveAllPendingKnowledgeBits = vi.fn();
+const approvePendingKnowledgeBitsForSubject = vi.fn();
 const countPendingKnowledgeBits = vi.fn();
 const countSourcesNeedingAttention = vi.fn();
 const countInboxKnowledgeBits = vi.fn();
@@ -18,6 +19,7 @@ vi.mock("./knowledge-bit-approval-embedding.orchestrator.js", () => ({
 vi.mock("./knowledge-bit-bulk-approval.repo.js", () => ({
   approveKnowledgeBitsBulk: (...args: unknown[]) => approveKnowledgeBitsBulk(...args),
   approveAllPendingKnowledgeBits: (...args: unknown[]) => approveAllPendingKnowledgeBits(...args),
+  approvePendingKnowledgeBitsForSubject: (...args: unknown[]) => approvePendingKnowledgeBitsForSubject(...args),
   countPendingKnowledgeBits: (...args: unknown[]) => countPendingKnowledgeBits(...args),
 }));
 
@@ -99,6 +101,32 @@ describe("handleBulkApproveKnowledgeBits", () => {
     expect(res.status).toBe(400);
     expect(approveKnowledgeBitsBulk).not.toHaveBeenCalled();
   });
+
+  it("should pass the selected subject to the scoped approval and embed only its accepted cards", async () => {
+    approvePendingKnowledgeBitsForSubject.mockResolvedValue({ approved: ["kb_1"], skipped: [] });
+    const res = fakeRes();
+
+    await handleBulkApproveKnowledgeBits(fakeReq({ subjectId: "math" }), res);
+
+    expect(res.status).toBe(200);
+    expect(approvePendingKnowledgeBitsForSubject).toHaveBeenCalledWith("math");
+    expect(approveAllPendingKnowledgeBits).not.toHaveBeenCalled();
+    expect(embedApprovedKnowledgeBits).toHaveBeenCalledWith(["kb_1"]);
+  });
+
+  it.each([{ subjectId: "" }, { subjectId: "math", allPending: true }])(
+    "should reject a missing or mixed subject scope without approving anything",
+    async (input) => {
+      const res = fakeRes();
+
+      await handleBulkApproveKnowledgeBits(fakeReq(input), res);
+
+      expect(res.status).toBe(400);
+      expect(approveAllPendingKnowledgeBits).not.toHaveBeenCalled();
+      expect(approvePendingKnowledgeBitsForSubject).not.toHaveBeenCalled();
+      expect(approveKnowledgeBitsBulk).not.toHaveBeenCalled();
+    },
+  );
 
   it("should reject more than 200 ids", async () => {
     const res = fakeRes();

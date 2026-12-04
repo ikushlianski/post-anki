@@ -58,11 +58,11 @@ extension APIClient {
         )
     }
 
-    public static func approveAllPendingKnowledgeBits() async throws -> PendingReviewBulkApprovalResult {
+    public static func approvePendingKnowledgeBits(subjectId: String) async throws -> PendingReviewBulkApprovalResult {
         try await request(
             "/knowledge-bits/approvals",
             method: "POST",
-            body: ["allPending": true]
+            body: ["subjectId": subjectId]
         )
     }
 

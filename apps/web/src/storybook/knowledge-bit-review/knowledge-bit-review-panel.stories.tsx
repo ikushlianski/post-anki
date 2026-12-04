@@ -12,7 +12,7 @@ const meta: Meta<typeof KnowledgeBitReviewPanel> = {
     docs: {
       description: {
         component:
-          'The panel before triage starts: card count, a large Start triage button, Approve all ready and one row per source. No card text is shown.',
+          'The panel before triage starts: card count, a large Start triage button, a subject picker and one row per source. No card text is shown.',
       },
     },
   },

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import type {
   PendingKnowledgeBitForReview,
   PendingKnowledgeSourceForReview,
@@ -40,6 +40,8 @@ export function makeSource(
 }
 
 export async function startTriage() {
-  fireEvent.click(screen.getByTestId('triage-start'))
+  await act(async () => {
+    fireEvent.click(screen.getByTestId('triage-start'))
+  })
   await screen.findByTestId('knowledge-bit-focus-shell')
 }

@@ -16,24 +16,48 @@ export async function approveKnowledgeBitsBulk(
 export async function approveAllPendingKnowledgeBits(
   db: DbExecutor = getDb(),
 ): Promise<BulkApproveKnowledgeBitsResponse> {
+  return approvePendingKnowledgeBits(db);
+}
+
+export async function approvePendingKnowledgeBitsForSubject(
+  subjectId: string,
+  db: DbExecutor = getDb(),
+): Promise<BulkApproveKnowledgeBitsResponse> {
+  return approvePendingKnowledgeBits(db, subjectId);
+}
+
+async function approvePendingKnowledgeBits(
+  db: DbExecutor,
+  subjectId?: string,
+): Promise<BulkApproveKnowledgeBitsResponse> {
   return db.transaction(async (tx) => {
     const rows = await tx.select({ id: knowledgeBits.id }).from(knowledgeBits)
       .innerJoin(knowledgeSources, eq(knowledgeBits.knowledgeSourceId, knowledgeSources.id))
-      .where(and(eq(knowledgeBits.approvalState, "pending"), isNull(knowledgeSources.processedAt)));
+      .where(and(
+        eq(knowledgeBits.approvalState, "pending"),
+        isNull(knowledgeSources.processedAt),
+        subjectId === undefined ? undefined : eq(knowledgeSources.subjectId, subjectId),
+      ));
 
     if (rows.length === 0) {
       return { approved: [], skipped: [] };
     }
 
-    return approveKnowledgeBitsBulkIn(rows.map((row) => row.id), tx);
+    return approveKnowledgeBitsBulkIn(rows.map((row) => row.id), tx, subjectId);
   });
 }
 
 async function approveKnowledgeBitsBulkIn(
   ids: string[],
   db: DbExecutor,
+  subjectId?: string,
 ): Promise<BulkApproveKnowledgeBitsResponse> {
   const uniqueIds = [...new Set(ids)];
+  const subjectFilter = subjectId === undefined ? undefined : inArray(
+    knowledgeBits.knowledgeSourceId,
+    db.select({ id: knowledgeSources.id }).from(knowledgeSources)
+      .where(and(eq(knowledgeSources.subjectId, subjectId), isNull(knowledgeSources.processedAt))),
+  );
 
   const approvedRows = await db
     .update(knowledgeBits)
@@ -41,6 +65,7 @@ async function approveKnowledgeBitsBulkIn(
     .where(
       and(
         inArray(knowledgeBits.id, uniqueIds),
+        subjectFilter,
         eq(knowledgeBits.approvalState, "pending"),
         isNull(knowledgeBits.reviewFlag),
         notInArray(
@@ -81,7 +106,7 @@ async function approveKnowledgeBitsBulkIn(
       reviewFlag: knowledgeBits.reviewFlag,
     })
     .from(knowledgeBits)
-    .where(inArray(knowledgeBits.id, leftover));
+    .where(and(inArray(knowledgeBits.id, leftover), subjectFilter));
 
   const stateById = new Map(stateRows.map((row) => [row.id, row.approvalState]));
   const flaggedIds = new Set(stateRows.filter((row) => row.reviewFlag !== null).map((row) => row.id));

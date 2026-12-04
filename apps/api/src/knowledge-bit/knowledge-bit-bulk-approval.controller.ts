@@ -1,11 +1,12 @@
 import type http from "node:http";
 import { z } from "zod";
-import { bulkApproveKnowledgeBitsInput } from "@post-anki/shared";
+import { approvePendingSubjectInput, bulkApproveKnowledgeBitsInput } from "@post-anki/shared";
 import { readJsonBody, sendJson } from "../shared/http.js";
 import { embedApprovedKnowledgeBits } from "./knowledge-bit-approval-embedding.orchestrator.js";
 import {
   approveKnowledgeBitsBulk,
   approveAllPendingKnowledgeBits,
+  approvePendingKnowledgeBitsForSubject,
   countPendingKnowledgeBits,
 } from "./knowledge-bit-bulk-approval.repo.js";
 import { getTriageEnabled } from "../admin-settings/admin-settings.repo.js";
@@ -17,16 +18,23 @@ export async function handleBulkApproveKnowledgeBits(
   req: http.IncomingMessage,
   res: http.ServerResponse,
 ): Promise<void> {
-  const body = await readJsonBody(req, z.union([bulkApproveKnowledgeBitsInput, z.object({ allPending: z.literal(true) })]));
+  const body = await readJsonBody(req, z.union([
+    bulkApproveKnowledgeBitsInput.strict(),
+    approvePendingSubjectInput,
+    z.object({ allPending: z.literal(true) }).strict(),
+  ]));
 
   if (!body.ok) {
     sendJson(res, 400, { error: "invalid_input", message: body.issues });
     return;
   }
 
-  const result = "allPending" in body.data
-    ? await approveAllPendingKnowledgeBits()
-    : await approveKnowledgeBitsBulk(body.data.knowledgeBitIds);
+  const input = body.data;
+  const result = "subjectId" in input
+    ? await approvePendingKnowledgeBitsForSubject(input.subjectId)
+    : "allPending" in input
+      ? await approveAllPendingKnowledgeBits()
+      : await approveKnowledgeBitsBulk(input.knowledgeBitIds);
 
   await embedApprovedKnowledgeBits(result.approved);
 

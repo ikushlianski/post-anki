@@ -11,7 +11,6 @@ struct TriageSubjectListScreen: View {
     @State private var loading = true
     @State private var busy = false
     @State private var confirming = false
-    @State private var confirmingAll = false
     @State private var message: String?
     @State private var removedCount = 0
     @State private var serverTotal: Int?
@@ -22,7 +21,7 @@ struct TriageSubjectListScreen: View {
 
         return newest ? all.sorted { ($0.createdAt ?? "", $0.id) > ($1.createdAt ?? "", $1.id) } : all
     }
-    private var ready: [PendingReviewBit] { bits.filter { !$0.variants.isEmpty } }
+    private var pendingCount: Int { max(0, (serverTotal ?? expectedCount) - removedCount) }
 
     var body: some View {
         List {
@@ -31,7 +30,21 @@ struct TriageSubjectListScreen: View {
             } else {
                 if let message { Text(message) }
 
-                if bits.isEmpty { Text("No pending items in this subject.") }
+                if subjectId != nil, pendingCount > 0, serverTotal != nil || !bits.isEmpty {
+                    Button {
+                        confirming = true
+                    } label: {
+                        Label("Skip Triage and Accept", systemImage: "checkmark.circle")
+                            .zoomFont(.headline)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                    .disabled(busy)
+                    .accessibilityIdentifier("skip-triage-and-accept")
+                    .listRowSeparator(.hidden)
+                }
+
+                if bits.isEmpty, pendingCount == 0 { Text("No pending items.") }
 
                 ForEach(bits) { bit in
                     VStack(alignment: .leading, spacing: 8) {
@@ -71,34 +84,16 @@ struct TriageSubjectListScreen: View {
                     .listRowSeparator(.hidden)
                 }
 
-                if bits.count < max(0, (serverTotal ?? expectedCount) - removedCount) { Text("Only the first \(bits.count) pending items are shown.") }
-
-                if ready.count > 200 { Text("Review fewer than 201 ready items at a time.") }
-
-                if newest && (serverTotal ?? 0) - removedCount > 0 {
-                    Button("Approve all pending (\(max(0, (serverTotal ?? 0) - removedCount))") { confirmingAll = true }
-                        .disabled(busy)
-                }
-
-                if !ready.isEmpty {
-                    Button("Approve displayed ready (\(ready.count))") { confirming = true }
-                        .disabled(busy || ready.count > 200)
-                }
+                if bits.count < pendingCount { Text("Showing \(bits.count) of \(pendingCount) pending items.") }
             }
         }
         .navigationTitle(name)
         .task { await load() }
-        .confirmationDialog("Approve all pending items, including those not shown?", isPresented: $confirmingAll) {
-            Button("Approve all pending") { Task { await approveAllPending() } }
+        .confirmationDialog("Accept all ready cards in \(name)?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Accept ready cards") { Task { await acceptSubject() } }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("Items needing manual review will remain pending.")
-        }
-        .confirmationDialog("Approve \(ready.count) ready items?", isPresented: $confirming) {
-            Button("Approve") { Task { await approve() } }
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text("Items needing manual review will remain pending.")
+            Text("This includes cards from this subject outside the displayed list. Cards that still need a question or a manual choice stay pending.")
         }
     }
 
@@ -107,6 +102,7 @@ struct TriageSubjectListScreen: View {
             let page = try await APIClient.listPendingReviewPage(limit: nil, subjectId: subjectId, attention: false, newest: newest)
             sources = page.sources
             serverTotal = page.total
+            removedCount = 0
             loading = false
         } catch {
             loading = false
@@ -143,41 +139,30 @@ struct TriageSubjectListScreen: View {
         }
     }
 
-    private func approveAllPending() async {
-        guard !busy else { return }
+    private func acceptSubject() async {
+        guard let subjectId, !busy else { return }
 
         busy = true
+        message = "Accepting ready cards…"
         defer { busy = false }
 
-        do {
-            let result = try await APIClient.approveAllPendingKnowledgeBits()
-            let removed = Set(result.approved + result.skipped.filter { $0.reason == "already_decided" || $0.reason == "not_found" }.map(\.id))
-            sources = sources.map { $0.withBits($0.bits.filter { !removed.contains($0.id) }) }
-            removedCount += removed.count
-            let manual = result.skipped.filter { $0.reason == "needs_manual_review" }.count
-            message = "Approved \(result.approved.count). \(manual) need manual review; \(result.skipped.count - manual) other items skipped."
-            await onChanged()
-        } catch {
-            message = "Couldn't approve pending items. Try again."
+        guard await PendingDecisionQueue.shared.pendingIds().isEmpty else {
+            message = "Wait for your triage decisions to sync, then try again."
+            return
         }
-    }
-
-    private func approve() async {
-        guard !busy else { return }
-
-        busy = true
-        defer { busy = false }
 
         do {
-            let result = try await APIClient.approveKnowledgeBits(ids: ready.map(\.id))
+            let result = try await APIClient.approvePendingKnowledgeBits(subjectId: subjectId)
             let removed = Set(result.approved + result.skipped.filter { $0.reason == "already_decided" || $0.reason == "not_found" }.map(\.id))
             sources = sources.map { $0.withBits($0.bits.filter { !removed.contains($0.id) }) }
             removedCount += removed.count
-            let manual = result.skipped.filter { $0.reason == "needs_manual_review" }.count
-            message = "Approved \(result.approved.count). \(manual) need manual review; \(result.skipped.count - manual) other items skipped."
+            let pending = result.skipped.filter { $0.reason == "no_variant" || $0.reason == "needs_manual_review" }.count
+            let accepted = "Accepted \(CountLabel.text(result.approved.count, "card"))."
+            await load()
+            message = pending == 0 ? accepted : "\(accepted) \(CountLabel.text(pending, "card")) still pending."
             await onChanged()
         } catch {
-            message = "Couldn't approve these items. Try again."
+            message = "Couldn't accept cards in this subject. Try again."
         }
     }
 }

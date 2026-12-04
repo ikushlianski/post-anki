@@ -188,6 +188,10 @@ export const bulkApproveKnowledgeBitsInput = z.object({
 
 export type BulkApproveKnowledgeBitsInput = z.input<typeof bulkApproveKnowledgeBitsInput>;
 
+export const approvePendingSubjectInput = z.object({
+  subjectId: z.string().trim().min(1),
+}).strict();
+
 export const bulkApprovalSkipReasonSchema = z.enum([
   "not_found",
   "already_decided",

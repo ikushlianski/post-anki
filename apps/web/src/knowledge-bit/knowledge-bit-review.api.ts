@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   bulkApproveKnowledgeBitsInput,
+  approvePendingSubjectInput,
   gradeKnowledgeBitInput,
   triageKnowledgeBitInput,
   undoTriageKnowledgeBitInput,
@@ -26,7 +27,7 @@ import {
 import {
   ApiError,
   approveKnowledgeBit,
-  approveAllPendingKnowledgeBits,
+  approvePendingKnowledgeBitsForSubject,
   bulkApproveKnowledgeBits,
   createManualKnowledgeItem,
   discardKnowledgeSource,
@@ -40,6 +41,7 @@ import {
   getPendingKnowledgeBitCount,
   editKnowledgeBitQuestionVariant,
   listPendingKnowledgeBitsForReview,
+  listPendingReviewSubjects,
   regenerateKnowledgeSource,
   updateKnowledgeBitFeedback,
   rejectKnowledgeBit,
@@ -65,12 +67,18 @@ export const getPendingKnowledgeBitsWithAttentionForReview = createServerFn({
 
 export const getPendingKnowledgeBitsWithTotalForReview = createServerFn({
   method: "GET",
-}).handler(
-  async (): Promise<
-    PendingReviewListWithTotal<PendingKnowledgeSourceForReview>
-  > => listPendingKnowledgeBitsForReview({ attention: true }),
-);
+}).handler(async () => {
+  const [page, subjects] = await Promise.all([
+    listPendingKnowledgeBitsForReview({ attention: true }),
+    listPendingReviewSubjects(),
+  ]);
 
+  return { ...page, subjects };
+});
+
+export const getPendingKnowledgeBitsInSubjectForReview = createServerFn({ method: "GET" })
+  .inputValidator((data: unknown) => approvePendingSubjectInput.parse(data))
+  .handler(({ data }) => listPendingKnowledgeBitsForReview({ subjectId: data.subjectId }));
 export const getNewestPendingKnowledgeBitsForReview = createServerFn({ method: "GET" })
   .handler(async (): Promise<PendingReviewListWithTotal<PendingKnowledgeSourceForReview>> =>
     listPendingKnowledgeBitsForReview({ newest: true }),
@@ -205,8 +213,9 @@ export const editKnowledgeBitForReview = createServerFn({ method: "POST" })
       editKnowledgeBit(data.bitId, data.body, data.background),
   );
 
-export const approveAllPendingForReview = createServerFn({ method: "POST" })
-  .handler(async (): Promise<BulkApproveKnowledgeBitsResponse> => approveAllPendingKnowledgeBits());
+export const approvePendingSubjectForReview = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => approvePendingSubjectInput.parse(data))
+  .handler(({ data }) => approvePendingKnowledgeBitsForSubject(data.subjectId));
 
 export const bulkApproveKnowledgeBitsForReview = createServerFn({
   method: "POST",

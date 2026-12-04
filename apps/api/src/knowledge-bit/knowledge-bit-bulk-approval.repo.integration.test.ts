@@ -33,7 +33,7 @@ await migratePool.end();
 process.env.DATABASE_URL = DATABASE_URL;
 process.env.OPENROUTER_API_KEY = "e2e-dummy-key";
 
-const { approveKnowledgeBitsBulk, approveAllPendingKnowledgeBits, countPendingKnowledgeBits } = await import(
+const { approveKnowledgeBitsBulk, approveAllPendingKnowledgeBits, approvePendingKnowledgeBitsForSubject, countPendingKnowledgeBits } = await import(
   "./knowledge-bit-bulk-approval.repo.js"
 );
 
@@ -53,6 +53,42 @@ afterAll(async () => {
   );
   await adminPool.query(`DROP DATABASE IF EXISTS ${dbName}`);
   await adminPool.end();
+});
+
+describe("approvePendingKnowledgeBitsForSubject (real Postgres)", () => {
+  it("should accept beyond one page in the selected subject and keep its child and unassigned cards pending", async () => {
+    const parent = `subject_${randomUUID()}`;
+    const child = `subject_${randomUUID()}`;
+    const source = `ksrc_${randomUUID()}`;
+    const prefix = `kb_${randomUUID()}_`;
+    const childCard = await seedBit("pending", true);
+    const unassigned = await seedBit("pending", true);
+    const waiting = await seedBit("pending", false);
+    const manual = await seedBit("pending", true);
+    await client.query("INSERT INTO subjects (id, name, parent_id) VALUES ($1, $1, NULL), ($2, $2, $1)", [parent, child]);
+    await client.query(`INSERT INTO knowledge_sources (id, kind, raw_text, status, subject_id)
+      VALUES ($1, 'prose', 'batch', 'pending', $2)`, [source, parent]);
+    await client.query("UPDATE knowledge_sources SET subject_id = $1 WHERE id IN (SELECT knowledge_source_id FROM knowledge_bits WHERE id = ANY($2))", [parent, [waiting, manual]]);
+    await client.query("UPDATE knowledge_sources SET subject_id = $1 WHERE id = (SELECT knowledge_source_id FROM knowledge_bits WHERE id = $2)", [child, childCard]);
+    await client.query("UPDATE knowledge_bits SET review_flag = 'duplicate' WHERE id = $1", [manual]);
+    await client.query(`INSERT INTO knowledge_bits (id, knowledge_source_id, ordinal, body, approval_state)
+      SELECT $1 || n::text, $2, n, 'batch bit', 'pending' FROM generate_series(1, 201) n`, [prefix, source]);
+    await client.query(`INSERT INTO knowledge_bit_question_variants (id, knowledge_bit_id, kind, "order", prompt, answer)
+      SELECT 'var_' || $1 || n::text, $1 || n::text, 'wh_question', 0, 'Question', 'Answer' FROM generate_series(1, 201) n`, [prefix]);
+
+    const result = await approvePendingKnowledgeBitsForSubject(parent);
+
+    expect(result.approved).toHaveLength(201);
+    expect(result.approved.every((id) => id.startsWith(prefix))).toBe(true);
+    expect(result.skipped).toEqual(expect.arrayContaining([
+      { id: waiting, reason: "no_variant" },
+      { id: manual, reason: "needs_manual_review" },
+    ]));
+    expect(await stateOf(childCard)).toBe("pending");
+    expect(await stateOf(unassigned)).toBe("pending");
+    expect(await stateOf(manual)).toBe("pending");
+    expect(await approvePendingKnowledgeBitsForSubject("missing-subject")).toEqual({ approved: [], skipped: [] });
+  });
 });
 
 async function seedBit(

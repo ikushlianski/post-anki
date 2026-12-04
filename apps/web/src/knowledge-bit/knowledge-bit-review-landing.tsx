@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import type { PendingKnowledgeSourceForReview } from '@post-anki/shared'
 
-import { KnowledgeBitReviewBulkBar } from './knowledge-bit-review-bulk-bar'
 import { KnowledgeBitReviewEmptyState } from './knowledge-bit-review-empty-state'
 import { KnowledgeBitReviewRegenerate } from './knowledge-bit-review-regenerate'
 import type {
@@ -16,13 +15,6 @@ interface KnowledgeBitReviewLandingProps {
   showWaiting: boolean
   regenerationStates: Record<string, SourceRegenerationState | undefined>
   regenerationActions: SourceRegenerationActions
-  bulk: {
-    bulkMessage: string | null
-    isConfirmingAll: boolean
-    requestApproveAll: () => void
-    confirmBulk: () => void
-    cancelBulk: () => void
-  }
   hasNotices?: boolean
   notices?: ReactNode
   children: ReactNode
@@ -35,7 +27,6 @@ export function KnowledgeBitReviewLanding({
   showWaiting,
   regenerationStates,
   regenerationActions,
-  bulk,
   hasNotices = false,
   notices = null,
   children,
@@ -64,15 +55,6 @@ export function KnowledgeBitReviewLanding({
       ) : null}
 
       {children}
-
-      <KnowledgeBitReviewBulkBar
-        readyCount={readyCount}
-        bulkMessage={bulk.bulkMessage}
-        isConfirming={bulk.isConfirmingAll}
-        onRequestApproveAll={bulk.requestApproveAll}
-        onConfirmApproveAll={bulk.confirmBulk}
-        onCancelApproveAll={bulk.cancelBulk}
-      />
 
       {rows.length > 0 ? (
         <ul className="space-y-2">
