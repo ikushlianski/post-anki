@@ -2,6 +2,7 @@ import { NonRetriableError } from "inngest";
 import { z } from "zod";
 import { log } from "../shared/log.js";
 import { createInngestClient } from "../shared/inngest-client.js";
+import { summarizeLlmError } from "../llm-call-events/llm-error-summary.js";
 import { GENERIC_FAILURE_REASON, safeFailureReason } from "./durable-extraction.config.js";
 import {
   claimStep,
@@ -118,6 +119,10 @@ export const extractionInngestFunction = inngest.createFunction(
             try {
               return await chunkInsertStep(claimed, index, plan.firstOrdinal, accepted, deps, chunkExtras);
             } catch (err) {
+              log.warn(
+                { knowledgeSourceId: sourceId, chunkIndex: index, runId, reason: safeFailureReason(err), error: summarizeLlmError(err) },
+                "knowledge_source_chunk_attempt_failed",
+              );
               throw toChunkError(err);
             }
           });

@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { getDb, type DbExecutor } from "../db/client.js";
 import { knowledgeSources } from "../db/schema.js";
+import { log } from "../shared/log.js";
 
 export async function markKnowledgeSourceNothingExtracted(
   id: string,
@@ -20,5 +21,11 @@ export async function markKnowledgeSourceNothingExtracted(
     )
     .returning({ id: knowledgeSources.id });
 
-  return rows.length > 0;
+  if (rows.length === 0) {
+    return false;
+  }
+
+  log.info({ knowledgeSourceId: id }, "knowledge_source_nothing_extracted");
+
+  return true;
 }

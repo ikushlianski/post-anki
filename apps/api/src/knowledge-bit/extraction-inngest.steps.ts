@@ -85,6 +85,13 @@ export async function chunkInsertStep(
   });
   const allDuplicates = inserted === 0 && outcome.skippedCards > 0;
 
+  if (allDuplicates) {
+    log.info(
+      { knowledgeSourceId: snapshot.id, chunkIndex: index, reason: "duplicates", skippedCards: outcome.skippedCards },
+      "knowledge_source_chunk_no_cards",
+    );
+  }
+
   return { accepted: items.length, inserted, capped, ...(allDuplicates ? { deliberateEmpty: true } : {}), ...gap };
 }
 

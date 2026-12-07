@@ -5,6 +5,8 @@ import type { LessonDraft } from "./knowledge-bit-source-item-validation.js";
 import type { AskAiChatHandle } from "./ask-ai-extraction.js";
 import type { InsertSourceItemsInput, SourceInsertState } from "./knowledge-bit-source-items.repo.js";
 
+export type EmptyExtractionReason = "generation_empty" | "review_empty";
+
 export interface WriteOptions {
   modelId?: string;
   strictLanguage?: boolean;
@@ -20,7 +22,8 @@ export interface WriteOptions {
   targetPhrases?: string[];
   focus?: KnowledgeHighlight[];
   abortSignal?: AbortSignal;
-  onNothingWorthKeeping?: () => void;
+  sourceChunk?: { knowledgeSourceId: string; chunkIndex: number };
+  onNothingWorthKeeping?: (reason?: EmptyExtractionReason) => void;
   onClarification?: (gapText: string) => void;
   forceAtLeastOne?: boolean;
   fusionModelIds?: string[];

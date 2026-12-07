@@ -1,4 +1,5 @@
 import { DURABLE_CHUNK_DEADLINE_MS } from "./durable-extraction.config.js";
+import { log } from "../shared/log.js";
 import { importEnrichBudget } from "./knowledge-bit-import-enrichment.js";
 import { chunkSourceText, maxSourceUnits } from "./knowledge-bit-source-chunking.js";
 import { isClozeShaped, loadSourceText, planChunk } from "./durable-extraction.chunk-plan.js";
@@ -141,6 +142,7 @@ async function writeOptionsFor(
   return {
     ...learningContext,
     subjectKind,
+    sourceChunk: { knowledgeSourceId: snapshot.id, chunkIndex: index },
     ...(sourceKind ? { sourceKind } : {}),
     ...(englishSubject ? { englishSubject } : {}),
     ...(ankiImport ? { ankiImport } : {}),
@@ -166,6 +168,8 @@ export async function chunkStep(
   const planned = await planChunk(snapshot.id, index, deps);
 
   if (planned.status === "deliberate_empty") {
+    log.info({ knowledgeSourceId: snapshot.id, chunkIndex: index, reason: "outside_highlights" }, "knowledge_source_chunk_no_cards");
+
     return { valid: [], flagged: [], deliberateEmpty: true };
   }
 
@@ -254,7 +258,13 @@ export async function finishStep(
       });
 
       inserted += insertedCount;
-      duplicateOnlyChunks += insertedCount === 0 && outcome.skippedCards > 0 ? 1 : 0;
+      if (insertedCount === 0 && outcome.skippedCards > 0) {
+        duplicateOnlyChunks += 1;
+        log.info(
+          { knowledgeSourceId: snapshot.id, chunkIndex: index, reason: "duplicates", skippedCards: outcome.skippedCards },
+          "knowledge_source_chunk_no_cards",
+        );
+      }
     }
   }
 

@@ -1,7 +1,8 @@
 import { and, eq, lt, sql } from "drizzle-orm";
 import { getDb, type DbExecutor } from "../db/client.js";
 import { knowledgeSources } from "../db/schema.js";
-import { DURABLE_HARD_CEILING_MS, DURABLE_OWNER_PREFIX } from "./durable-extraction.config.js";
+import { log } from "../shared/log.js";
+import { DURABLE_HARD_CEILING_MS, DURABLE_OWNER_PREFIX, safeFailureReason } from "./durable-extraction.config.js";
 
 export interface PendingKnowledgeSource {
   id: string;
@@ -68,7 +69,13 @@ export async function markKnowledgeSourceFailed(
     )
     .returning({ id: knowledgeSources.id });
 
-  return rows.length > 0;
+  if (rows.length === 0) {
+    return false;
+  }
+
+  log.warn({ knowledgeSourceId: id, reason: safeFailureReason(new Error(reason)) }, "knowledge_source_extraction_failed");
+
+  return true;
 }
 
 export async function markKnowledgeSourceBitsDetected(

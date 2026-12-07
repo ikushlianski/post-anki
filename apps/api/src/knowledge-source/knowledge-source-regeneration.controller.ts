@@ -39,6 +39,11 @@ export async function handleRegenerateKnowledgeSource(
   }
 
   const forceAtLeastOne = body.data.forceAtLeastOne === true;
+  log.info(
+    { knowledgeSourceId: id, forceAtLeastOne, editedText: body.data.text !== undefined, supersededCount: claim.supersededCount },
+    "knowledge_source_retry_started",
+  );
+
   const durable = isDurableExtractionEnabled();
   const modelId = body.data.modelId;
   const generateInProcess = () =>

@@ -183,6 +183,31 @@ describe("business card writer", () => {
     expect(generateMock.mock.calls[1]?.[0]).toContain("REVIEW PASS");
   });
 
+  it.each([
+    { format: "a cards field", result: { cards: [] } },
+    { format: "a top-level list", result: [] },
+  ])("should finish without cards when review rejects an unsupported answer using $format", async ({ result }) => {
+    const source = "How can managers check that staff understood a training video?";
+    const onNothingWorthKeeping = vi.fn();
+
+    generateMock.mockReset();
+    generateMock.mockResolvedValueOnce(reply({ cards: [{
+      type: "basic",
+      front: source,
+      back: "Give staff a test after the video.",
+      source_quote: source,
+    }] }));
+    generateMock.mockResolvedValueOnce(reply(result));
+
+    const drafts = await runBusinessKnowledgeBitCards(source, { forceAtLeastOne: true, onNothingWorthKeeping });
+
+    expect(drafts).toEqual([]);
+    expect(onNothingWorthKeeping).toHaveBeenCalledOnce();
+    expect(onNothingWorthKeeping).toHaveBeenCalledWith("review_empty");
+    expect(generateMock).toHaveBeenCalledTimes(2);
+    expect(generateMock.mock.calls[1]?.[0]).toContain("If the source asks a question without supplying the answer, drop that card");
+  });
+
   it("should select coverage policy by source provenance", () => {
     expect(buildBusinessCardsPrompt(SOURCE, { sourceKind: "prose" })).toContain("PERSONAL NOTES");
     expect(buildBusinessCardsPrompt(SOURCE, { sourceKind: "book-quote" })).toContain("IMPORTED AUTHOR TEXT");
@@ -344,6 +369,26 @@ describe("business card writer", () => {
 
     expect(drafts).toHaveLength(1);
     expect(onUsage).toHaveBeenCalledWith({ inputTokens: 25, outputTokens: 8 });
+  });
+
+  it("should save reviewed cards when the model puts the corrected list at the top level", async () => {
+    generateMock.mockReset();
+    generateMock.mockResolvedValueOnce(reply({ cards: [BASIC] }));
+    generateMock.mockResolvedValueOnce(reply([BASIC], true));
+
+    const drafts = await runBusinessKnowledgeBitCards(SOURCE);
+
+    expect(drafts[0]?.cards[0]).toMatchObject(BASIC_ITEM);
+    expect(generateMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("should keep invalid cards in a top-level list from passing validation", async () => {
+    generateMock.mockReset();
+    generateMock.mockResolvedValue(reply([{ ...BASIC, type: "essay" }]));
+
+    await expect(runBusinessKnowledgeBitCards(SOURCE)).rejects.toThrow("knowledge_bit_business_cards_invalid_output");
+    expect(generateMock).toHaveBeenCalledTimes(2);
+    generateMock.mockReset();
   });
 
   it("should pass the learning intent into the prompt", () => {

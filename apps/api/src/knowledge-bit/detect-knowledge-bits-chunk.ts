@@ -12,7 +12,7 @@ import {
 } from "./knowledge-bit-source-item-validation.js";
 import { loadKnownCardsSafely } from "./known-cards-chunk-context.js";
 import { runFusion } from "./knowledge-bit-fusion-extraction.js";
-import type { GenerateItemsDeps, RunState, WriteOptions } from "./detect-knowledge-bits.types.js";
+import type { EmptyExtractionReason, GenerateItemsDeps, RunState, WriteOptions } from "./detect-knowledge-bits.types.js";
 
 export const MAX_ITEMS_PER_CHUNK = 8;
 export const MAX_ITEMS_PER_SOURCE = KNOWLEDGE_SOURCE_MAX_ITEMS;
@@ -49,18 +49,28 @@ async function writeOnce(
   deps: GenerateItemsDeps,
   clarification: ClarificationHolder,
 ): Promise<{ drafts: LessonDraft[]; deliberateEmpty: boolean }> {
-  let deliberateEmpty = false;
+  let emptyReason: EmptyExtractionReason | undefined;
+  const { sourceChunk, ...writerOptions } = options;
   const drafts = await deps.writeItems(chunk, {
-    ...options,
-    onNothingWorthKeeping: () => {
-      deliberateEmpty = true;
+    ...writerOptions,
+    onNothingWorthKeeping: (reason = "generation_empty") => {
+      emptyReason = reason;
     },
     onClarification: (gapText) => {
       clarification.gapText ??= gapText;
     },
   });
 
-  return { drafts, deliberateEmpty: deliberateEmpty && drafts.length === 0 };
+  const deliberateEmpty = emptyReason !== undefined && drafts.length === 0;
+
+  if (deliberateEmpty && sourceChunk) {
+    log.info(
+      { ...sourceChunk, modelId: options.modelId, sourceKind: options.sourceKind, reason: emptyReason },
+      "knowledge_source_chunk_no_cards",
+    );
+  }
+
+  return { drafts, deliberateEmpty };
 }
 
 function toChunkCards(result: SourceItemBatchValidation): ChunkCards {
@@ -156,7 +166,10 @@ async function writeAndValidateWith(
     return toChunkCards(firstResult);
   }
 
-  log.warn({ dropped: firstResult.dropped, returned: first.length }, "knowledge_bit_source_items_retry");
+  log.warn(
+    { ...options.sourceChunk, modelId: options.modelId, dropped: firstResult.dropped, returned: first.length },
+    "knowledge_bit_source_items_retry",
+  );
 
   const languageOnly = allDroppedForLanguage(firstResult);
 
@@ -208,8 +221,9 @@ export async function processChunk(
     return;
   }
 
-  const knownCardsBlock = await loadKnownCardsSafely(chunk, { knowledgeSourceId: source.id, chunkIndex: index }, deps);
-  const chunkOptions = knownCardsBlock ? { ...options, knownCardsBlock } : options;
+  const sourceChunk = { knowledgeSourceId: source.id, chunkIndex: index };
+  const knownCardsBlock = await loadKnownCardsSafely(chunk, sourceChunk, deps);
+  const chunkOptions = { ...options, sourceChunk, ...(knownCardsBlock ? { knownCardsBlock } : {}) };
   const { valid, flagged, deliberateEmpty, gapText } = await writeAndValidate(chunk, chunkOptions, deps);
 
   if (gapText) {
@@ -263,6 +277,7 @@ export async function processChunk(
 
     if (insertedCount === 0 && outcome.skippedCards > 0) {
       state.deliberateEmptyChunks += 1;
+      log.info({ ...sourceChunk, reason: "duplicates", skippedCards: outcome.skippedCards }, "knowledge_source_chunk_no_cards");
     }
   } catch (err) {
     if (err instanceof Error && err.message === "knowledge_source_reclaimed") {
